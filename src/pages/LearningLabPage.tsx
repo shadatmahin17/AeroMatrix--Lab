@@ -23,7 +23,6 @@ import {
   computeISA,
   computeSeparationOnset,
   ISA_CONSTANTS,
-  SOLVER_LABEL_3D,
 } from '../lib/aeroPhysics';
 import {
   AIRCRAFT_MODELS,
@@ -64,87 +63,117 @@ interface QuizQuestion {
 const QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 'q1-isa',
-    topic: 'ISA & Viscosity',
+    topic: 'Atmosphere & Viscosity',
     prompt:
-      'Climbing from Sea Level (0 m) to the Tropopause (11,000 m) at constant true airspeed V∞ and chord c, what happens to Reynolds number Re = ρ·V∞·c / μ?',
+      'Climbing from sea level (0 m) to the tropopause (11,000 m) at fixed true airspeed V∞ and chord c, what happens to Reynolds number Re = ρ·V∞·c / μ?',
     options: [
-      'Re decreases sharply because density ρ drops ~70% while viscosity μ drops only ~20%',
-      'Re stays constant because temperature and pressure cancel out in Sutherland’s Law',
-      'Re increases because the speed of sound decreases in colder air',
-      'Re doubles because the stratosphere becomes isothermal above 11 km',
+      'Re drops sharply because air density ρ falls ~70% while viscosity μ drops only ~20%',
+      'Re stays constant because temperature and pressure cancel out in Sutherland’s law',
+      'Re increases because the speed of sound is lower in cold upper air',
+      'Re doubles because the lower stratosphere becomes isothermal above 11 km',
     ],
     correctIndex: 0,
     explanation:
-      'At 11,000 m, ISA density drops from 1.225 to 0.364 kg/m³ (0.297×), whereas Sutherland dynamic viscosity only drops from 1.789×10⁻⁵ to 1.422×10⁻⁵ Pa·s (0.795×). Thus Re drops to ~37% of its sea-level value at constant V∞.',
+      'At 11,000 m, standard air density falls from 1.225 to 0.364 kg/m³ (0.297× sea level), while Sutherland dynamic viscosity only drops from 1.789×10⁻⁵ to 1.422×10⁻⁵ Pa·s (0.795×). As a result, Re drops to roughly 37% of its sea-level value.',
   },
   {
     id: 'q2-pg',
     topic: 'Prandtl–Glauert Correction',
     prompt:
-      'For an airfoil at M∞ = 0.60 with an incompressible suction peak Cp,0 = −1.60, what does the Prandtl–Glauert subsonic correction Cp,corr = Cp,0 / √(1 − M∞²) predict?',
+      'An airfoil at M∞ = 0.60 has an incompressible suction peak Cp,0 = −1.60. What does the Prandtl–Glauert correction Cp,corr = Cp,0 / √(1 − M∞²) predict?',
     options: [
-      'Cp,corr = −1.28 (suction softens due to compressibility)',
+      'Cp,corr = −1.28 (suction weakens as air compresses)',
       'Cp,corr = −2.00 (suction intensifies by factor 1 / 0.80 = 1.25)',
-      'Cp,corr = −1.60 (no compressibility effect below M = 0.70)',
-      'Cp,corr = −4.44 (supersonic Ackeret scaling applies)',
+      'Cp,corr = −1.60 (no compressibility effect below Mach 0.70)',
+      'Cp,corr = −4.44 (supersonic Ackeret wave scaling applies)',
     ],
     correctIndex: 1,
     explanation:
-      'At M∞ = 0.60, β = √(1 − 0.60²) = √0.64 = 0.80, so β⁻¹ = 1.25. Multiplying −1.60 × 1.25 gives Cp,corr = −2.00. Above M = 0.30, incompressible Bernoulli underpredicts pressure magnitudes.',
+      'At M∞ = 0.60, β = √(1 − 0.60²) = √0.64 = 0.80, giving β⁻¹ = 1.25. Multiplying −1.60 × 1.25 yields Cp,corr = −2.00. Above M = 0.30, incompressible Bernoulli underestimates pressure magnitudes.',
   },
   {
     id: 'q3-lifting-line',
     topic: 'Prandtl Lifting-Line',
     prompt:
-      'If a finite wing with Aspect Ratio AR = 8 and Oswald efficiency e = 0.80 generates CL = 0.80, what are its induced angle αi and far-wake Trefftz downwash ε = 2αi?',
+      'A finite wing with Aspect Ratio AR = 8 and Oswald efficiency e = 0.80 produces CL = 0.80. What are its induced angle αi and far-wake downwash ε = 2αi?',
     options: [
       'αi ≈ 0.0398 rad (2.28°), ε ≈ 4.56°, CDi ≈ 0.0318',
       'αi ≈ 0.0199 rad (1.14°), ε ≈ 1.14°, CDi ≈ 0.0159',
       'αi ≈ 0.0796 rad (4.56°), ε ≈ 2.28°, CDi ≈ 0.0637',
-      'αi = 0° because downwash only occurs on cambered airfoils',
+      'αi = 0° because downwash only forms behind cambered wings',
     ],
     correctIndex: 0,
     explanation:
-      'αi = CL / (π·e·AR) = 0.80 / (π × 0.80 × 8) = 1 / (8π) ≈ 0.03979 rad = 2.28°. In the far Trefftz wake, downwash doubles to ε = 2αi ≈ 4.56°, and CDi = CL² / (π·e·AR) = 0.64 / (6.4π) ≈ 0.0318.',
+      'αi = CL / (π·e·AR) = 0.80 / (π × 0.80 × 8) = 1 / (8π) ≈ 0.03979 rad (2.28°). Far downstream in the wake, downwash doubles to ε = 2αi ≈ 4.56°, and induced drag is CDi = CL² / (π·e·AR) ≈ 0.0318.',
   },
   {
     id: 'q4-cf',
     topic: 'Flat-Plate Skin Friction',
     prompt:
-      'How does the plate-averaged laminar Blasius skin-friction coefficient Cf̄ relate to the trailing-edge local skin-friction coefficient Cf(x = c) at the same Reynolds number Re?',
+      'How does the plate-averaged laminar Blasius skin-friction coefficient Cf̄ compare to the trailing-edge local value Cf(x = c) at the same Reynolds number Re?',
     options: [
-      'They are equal: Cf̄ = Cf(c) = 0.664 / √Re',
-      'Plate-averaged Cf̄ is exactly twice the trailing-edge local value: Cf̄ = 1.328 / √Re',
-      'Local Cf(c) is larger than Cf̄ because the boundary layer thickens downstream',
-      'Both scale as Re⁻⁰·² just like turbulent Schlichting flow',
+      'They are identical: Cf̄ = Cf(c) = 0.664 / √Re',
+      'Plate-averaged Cf̄ is exactly twice the trailing-edge value: Cf̄ = 1.328 / √Re',
+      'Trailing-edge Cf(c) is larger because the boundary layer thickens downstream',
+      'Both follow Re⁻⁰·² scaling just like turbulent Schlichting flow',
     ],
     correctIndex: 1,
     explanation:
-      'Integrating Cf,x = 0.664 / √Re_x from x/c = 0 to 1 gives ∫₀¹ x⁻¹/² dx = 2, so the plate-averaged Blasius coefficient is Cf̄ = 2 × 0.664 / √Re = 1.328 / √Re.',
+      'Integrating local shear Cf,x = 0.664 / √Re_x from x/c = 0 to 1 evaluates ∫₀¹ x⁻¹/² dx = 2, so the plate-averaged Blasius friction coefficient is Cf̄ = 2 × 0.664 / √Re = 1.328 / √Re.',
   },
   {
     id: 'q5-kutta',
-    topic: 'Circulation & Solver Scope',
+    topic: 'Circulation & Lift',
     prompt:
-      'Why is plugging Γ_eq = ½·V∞·c·CL into L = ρ·V∞·Γ_eq·b NOT an independent verification of a CFD lift solver?',
+      'Why does substituting Γ_eq = ½·V∞·c·CL into L = ρ·V∞·Γ_eq·b NOT prove a wing lift calculation is physically accurate?',
     options: [
-      'Because Kutta–Joukowski only holds for supersonic delta wings',
-      'Because substituting Γ_eq = ½·V∞·c·CL into ρ·V∞·Γ_eq·b algebraically simplifies back to ½·ρ·V∞²·S·CL (a tautology)',
-      'Because dynamic pressure uses viscosity μ instead of air density ρ',
-      'Because Γ_eq already includes induced drag CDi',
+      'Because Kutta–Joukowski only applies to supersonic delta wings',
+      'Because substituting Γ_eq = ½·V∞·c·CL into ρ·V∞·Γ_eq·b reduces identically back to ½·ρ·V∞²·S·CL',
+      'Because dynamic pressure depends on viscosity μ instead of air density ρ',
+      'Because Γ_eq already contains induced drag CDi',
     ],
     correctIndex: 1,
     explanation:
-      'With S = b·c and q∞ = ½·ρ·V∞², L = ρ·V∞·(½·V∞·c·CL)·b = q∞·S·CL identically. An independent circulation check requires solving vortex panel strengths (e.g. Biot–Savart / vortex-lattice) from geometry and boundary conditions.',
+      'With wing area S = b·c and dynamic pressure q∞ = ½·ρ·V∞², L = ρ·V∞·(½·V∞·c·CL)·b simplifies back to q∞·S·CL algebraically. Real aerodynamic validation requires comparing pressure and force against geometry and wind-tunnel data.',
   },
 ];
 
-const MODULE_TO_REF_TOPIC: Record<LearningModuleId, ReferenceTopicId> = {
-  atmosphere: 'atmosphere',
-  'cp-stall': 'cp-stall',
-  'lifting-line': 'lifting-line',
-  'boundary-quiz': 'boundary-cfd',
-};
+const MODULE_META: Array<{
+  id: LearningModuleId;
+  num: string;
+  navLabel: string;
+  tabLabel: string;
+  refTopic: ReferenceTopicId;
+}> = [
+  {
+    id: 'atmosphere',
+    num: '01.',
+    navLabel: 'Atmosphere',
+    tabLabel: 'Atmosphere & Mach',
+    refTopic: 'atmosphere',
+  },
+  {
+    id: 'cp-stall',
+    num: '02.',
+    navLabel: 'Airfoils',
+    tabLabel: 'Airfoil Pressure & Stall',
+    refTopic: 'cp-stall',
+  },
+  {
+    id: 'lifting-line',
+    num: '03.',
+    navLabel: 'Finite Wings',
+    tabLabel: 'Finite Wings',
+    refTopic: 'lifting-line',
+  },
+  {
+    id: 'boundary-quiz',
+    num: '04.',
+    navLabel: 'Boundary Layer',
+    tabLabel: 'Boundary Layer & Quiz',
+    refTopic: 'boundary-cfd',
+  },
+];
 
 const D3_MONO_FONT = '"JetBrains Mono", ui-monospace, monospace';
 
@@ -225,7 +254,6 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
 
     svg
       .append('rect')
-      .attr('class', 'export-bg')
       .attr('x', 0)
       .attr('y', 0)
       .attr('width', width)
@@ -235,8 +263,8 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
     const hasY2 = Boolean(spec.y2Domain);
     const compact = width < 420;
     const margin = {
-      top: 22,
-      right: hasY2 ? (compact ? 42 : 52) : 14,
+      top: 24,
+      right: hasY2 ? (compact ? 42 : 52) : 16,
       bottom: 36,
       left: compact ? 42 : 52,
     };
@@ -258,21 +286,21 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
       .call(d3.axisLeft(y0).ticks(5).tickSize(-innerW).tickFormat(() => ''))
       .call((sel) => sel.select('.domain').remove())
       .call((sel) =>
-        sel
-          .selectAll('line')
-          .attr('stroke', '#E2E8F0')
-          .attr('stroke-dasharray', '3 3')
+        sel.selectAll('line').attr('stroke', '#E2E8F0').attr('stroke-dasharray', '3 3')
       );
 
     g.append('g')
       .attr('transform', `translate(0,${innerH})`)
-      .call(d3.axisBottom(x).ticks(compact ? 4 : (spec.xTicks ?? 5)).tickSize(-innerH).tickFormat(() => ''))
+      .call(
+        d3
+          .axisBottom(x)
+          .ticks(compact ? 4 : (spec.xTicks ?? 5))
+          .tickSize(-innerH)
+          .tickFormat(() => '')
+      )
       .call((sel) => sel.select('.domain').remove())
       .call((sel) =>
-        sel
-          .selectAll('line')
-          .attr('stroke', '#E2E8F0')
-          .attr('stroke-dasharray', '3 3')
+        sel.selectAll('line').attr('stroke', '#E2E8F0').attr('stroke-dasharray', '3 3')
       );
 
     if (spec.yDomain[0] <= 0 && spec.yDomain[1] >= 0) {
@@ -305,7 +333,7 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
         .attr('stroke-width', 1.2)
         .attr('stroke-dasharray', '4 3');
       g.append('text')
-        .attr('x', Math.min(innerW - 80, rx + 5))
+        .attr('x', Math.min(innerW - 86, rx + 6))
         .attr('y', 12)
         .style('font-family', D3_MONO_FONT)
         .style('font-size', compact ? '8.5px' : '9.5px')
@@ -373,6 +401,13 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
           .append('circle')
           .attr('cx', x(m.x))
           .attr('cy', yScale(m.y))
+          .attr('r', (m.radius ?? 5) + 4)
+          .attr('fill', m.color)
+          .attr('opacity', 0.16);
+        plotArea
+          .append('circle')
+          .attr('cx', x(m.x))
+          .attr('cy', yScale(m.y))
           .attr('r', m.radius ?? 5)
           .attr('fill', m.color)
           .attr('stroke', '#FFFFFF')
@@ -420,7 +455,7 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
 
     g.append('text')
       .attr('x', -margin.left + 6)
-      .attr('y', -8)
+      .attr('y', -9)
       .style('font-family', D3_MONO_FONT)
       .style('font-size', compact ? '9px' : '10px')
       .attr('fill', spec.yLabelColor ?? '#5C6670')
@@ -442,7 +477,7 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
 
       g.append('text')
         .attr('x', innerW + 4)
-        .attr('y', -8)
+        .attr('y', -9)
         .style('font-family', D3_MONO_FONT)
         .style('font-size', compact ? '9px' : '10px')
         .attr('fill', spec.y2LabelColor ?? '#D97706')
@@ -453,10 +488,10 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
       .append('line')
       .attr('y1', 0)
       .attr('y2', innerH)
-      .attr('stroke', '#161A1D')
+      .attr('stroke', '#1769AA')
       .attr('stroke-width', 1)
       .attr('stroke-dasharray', '3 2')
-      .attr('opacity', 0.45)
+      .attr('opacity', 0.55)
       .style('display', 'none')
       .attr('pointer-events', 'none');
 
@@ -487,16 +522,15 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
   }, [width, spec, ariaLabel]);
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Responsive wrapped legend strip so every curve label stays readable on mobile & desktop */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] font-mono text-[#5C6670]">
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] font-mono text-[#5C6670]">
         {spec.series.map((s) => (
-          <span key={s.name} className="inline-flex items-center gap-1.5">
-            <svg width="16" height="8" aria-hidden="true" className="shrink-0">
+          <span key={s.name} className="inline-flex items-center gap-2">
+            <svg width="18" height="8" aria-hidden="true" className="shrink-0">
               <line
                 x1="0"
                 y1="4"
-                x2="16"
+                x2="18"
                 y2="4"
                 stroke={s.color}
                 strokeWidth={s.width ?? 2.2}
@@ -514,9 +548,9 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
         <svg ref={svgRef} className="w-full h-full block select-none" role="img" aria-label={ariaLabel} />
       </div>
 
-      <div className="min-h-[20px] text-[10.5px] sm:text-[11px] font-mono tabular-nums text-[#5C6670] flex items-center justify-between border-t border-[var(--border)] pt-1.5">
+      <div className="min-h-[22px] text-[11px] font-mono tabular-nums text-[#5C6670] flex items-center justify-between border-t border-[var(--border)] pt-2">
         <span className={probe ? 'text-[#161A1D] font-medium break-words' : ''}>
-          {probe ?? 'Hover or tap across the plot to inspect exact values'}
+          {probe ?? 'Hover or drag across the plot to inspect exact coordinates'}
         </span>
       </div>
     </div>
@@ -525,6 +559,7 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
 
 export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPageProps) {
   const navigate = useNavigate();
+  const workbenchRef = useRef<HTMLDivElement>(null);
   const referencesSectionRef = useRef<HTMLElement>(null);
   const [activeModule, setActiveModule] = useState<LearningModuleId>('atmosphere');
   const [refFilter, setRefFilter] = useState<'all' | ReferenceTopicId>('all');
@@ -569,7 +604,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
     const bisect = d3.bisector<(typeof isaProfileData)[number], number>((d) => d.hKm).center;
 
     return {
-      heightPx: 290,
+      heightPx: 295,
       xDomain: [0, 20],
       xLabel: 'Altitude (km)',
       yDomain: [0, 1.05],
@@ -596,7 +631,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
           data: isaProfileData.map((p) => [p.hKm, p.pressureRatio]),
         },
         {
-          name: 'Temp T (K)',
+          name: 'Temperature T (K)',
           color: '#D97706',
           width: 2.2,
           yAxisIndex: 1,
@@ -605,7 +640,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
       ],
       markers: [
         {
-          name: 'Operating Altitude',
+          name: 'Selected Altitude',
           color: '#1769AA',
           x: altKm,
           y: curRhoRatio,
@@ -664,7 +699,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
     });
 
     const xfoilStations = getBenchmarkCpStations(dataset, foilAoaDeg);
-    return { cfg, dataset, sep, isStalled, cl2d, cp, xfoilStations, beta };
+    return { cfg, dataset, sep, isStalled, effStall, cl2d, cp, xfoilStations, beta };
   }, [foilId, foilAoaDeg, foilMach, foilReynolds]);
 
   const cpChartSpec = useMemo<D3LearningChartSpec>(() => {
@@ -683,25 +718,25 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
       xDomain: [0, 1],
       xLabel: 'Chord Station x/c',
       yDomain: [minCp, 1.2],
-      yLabel: 'Cp',
+      yLabel: 'Pressure Coefficient Cp',
       yInvert: true,
       series: [
         {
-          name: 'Surrogate Upper (-Cp)',
+          name: 'Upper Surface (−Cp)',
           color: '#1769AA',
           width: 2.5,
           smooth: true,
           data: foilEval.cp.stations.map((s) => [s.xc, s.cpUpper]),
         },
         {
-          name: 'Surrogate Lower (+Cp)',
+          name: 'Lower Surface (+Cp)',
           color: '#D97706',
           width: 2.2,
           smooth: true,
           data: foilEval.cp.stations.map((s) => [s.xc, s.cpLower]),
         },
         {
-          name: 'XFOIL Upper',
+          name: 'XFOIL Upper Reference',
           color: '#059669',
           width: 1.6,
           dashed: 'dashed',
@@ -710,7 +745,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
           data: foilEval.xfoilStations.map((s) => [s.xc, s.cpUpper]),
         },
         {
-          name: 'XFOIL Lower',
+          name: 'XFOIL Lower Reference',
           color: '#64748B',
           width: 1.4,
           dashed: 'dotted',
@@ -722,7 +757,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
       formatProbe: (xcVal) => {
         const idx = Math.max(0, Math.min(foilEval.cp.stations.length - 1, bisect(foilEval.cp.stations, xcVal)));
         const st = foilEval.cp.stations[idx];
-        return `x/c = ${st.xc.toFixed(3)} · Surrogate Cp_u = ${st.cpUpper.toFixed(3)} · Cp_l = ${st.cpLower.toFixed(3)} · ΔCp = ${(st.cpLower - st.cpUpper).toFixed(3)}`;
+        return `x/c = ${st.xc.toFixed(3)} · Cp_upper = ${st.cpUpper.toFixed(3)} · Cp_lower = ${st.cpLower.toFixed(3)} · ΔCp = ${(st.cpLower - st.cpUpper).toFixed(3)}`;
       },
     };
   }, [foilEval]);
@@ -764,15 +799,15 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
       camberPts.push([x, yc]);
     }
 
-    const chordPx = 280;
-    const cx = 205;
-    const cy = 112;
+    const chordPx = 264;
+    const cx = 195;
+    const cy = 110;
     const rad = (foilAoaDeg * Math.PI) / 180;
     const cosA = Math.cos(rad);
     const sinA = Math.sin(rad);
 
     const project = (xc: number, yc: number): [number, number] => {
-      const rx = (xc - 0.25) * chordPx;
+      const rx = (xc - 0.28) * chordPx;
       const ry = yc * chordPx;
       const xRot = rx * cosA + ry * sinA;
       const yRot = -rx * sinA + ry * cosA;
@@ -796,8 +831,16 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
     const sepPt = project(upperPts[sepIdx][0], upperPts[sepIdx][1]);
     const stagPt = project(lowerPts[stagIdx][0], lowerPts[stagIdx][1]);
 
-    // Sample pressure arrows along upper surface (suction normal)
-    const suctionArrows = [0.12, 0.28, 0.48, 0.72].map((xc) => {
+    // Smooth curved flow lines passing over and under the airfoil
+    const upDeflect = Math.max(-18, Math.min(24, foilEval.cl2d * 14));
+    const streamPaths = [
+      `M 12 40 Q 170 ${38 - upDeflect * 0.75} 408 ${44 + upDeflect * 0.35}`,
+      `M 12 72 Q 165 ${62 - upDeflect * 0.95} 408 ${78 + upDeflect * 0.55}`,
+      `M 12 146 Q 170 ${156 - upDeflect * 0.35} 408 ${150 + upDeflect * 0.45}`,
+      `M 12 178 Q 175 ${182 - upDeflect * 0.15} 408 ${180 + upDeflect * 0.25}`,
+    ];
+
+    const suctionArrows = [0.1, 0.25, 0.45, 0.68].map((xc) => {
       const idx = Math.min(n, Math.max(1, Math.round(xc * n)));
       const [bx, by] = project(upperPts[idx][0], upperPts[idx][1]);
       const st = foilEval.cp.stations.reduce((best, cur) =>
@@ -815,8 +858,8 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
       };
     });
 
-    return { pathD, camberD, chordD, trPt, sepPt, stagPt, suctionArrows };
-  }, [foilId, foilAoaDeg, foilEval.cp]);
+    return { pathD, camberD, chordD, trPt, sepPt, stagPt, suctionArrows, streamPaths };
+  }, [foilId, foilAoaDeg, foilEval.cp, foilEval.cl2d]);
 
   // Module 3: Prandtl Finite-Wing Lifting-Line & Drag Polar
   const [llModel, setLlModel] = useState<'naca0012' | 'naca2412'>('naca2412');
@@ -891,12 +934,12 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
       const bisect = d3.bisector<(typeof positiveSweep)[number], number>((d) => d.cd3d).center;
 
       return {
-        heightPx: 300,
+        heightPx: 295,
         xDomain: [0, maxCd],
         xLabel: 'Total Drag Coefficient CD = CD0 + CDi',
         xFormat: (v) => v.toFixed(3),
         yDomain: [-0.4, 1.5],
-        yLabel: '3D CL',
+        yLabel: '3D Wing CL',
         series: [
           {
             name: `3D Drag Polar (AR = ${llAspectRatio.toFixed(1)}, e = ${llOswaldE.toFixed(2)})`,
@@ -907,7 +950,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
             data: positiveSweep.map((p) => [p.cd3d, p.cl3d]),
           },
           {
-            name: '2D Section Polar (CD0 + profile)',
+            name: '2D Section Polar',
             color: '#64748B',
             width: 1.8,
             dashed: 'dashed',
@@ -935,15 +978,15 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
 
     const bisect = d3.bisector<(typeof liftingLineEval.sweep3d)[number], number>((d) => d.aoa).center;
     return {
-      heightPx: 300,
+      heightPx: 295,
       xDomain: [-10, 15],
       xLabel: 'Angle of Attack α (°)',
       xFormat: (v) => `${v.toFixed(0)}°`,
       yDomain: [-1.2, 1.8],
-      yLabel: 'CL',
+      yLabel: 'Lift Coefficient CL',
       series: [
         {
-          name: '2D Section (AR = ∞)',
+          name: '2D Section (Infinite Span)',
           color: '#64748B',
           width: 2,
           dashed: 'dashed',
@@ -975,16 +1018,15 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
     };
   }, [llAspectRatio, llOswaldE, llAoaDeg, llChartMode, liftingLineEval]);
 
-  // Elliptic circulation SVG path for Module 3
   const ellipticSvgData = useMemo(() => {
     const cx = 210;
-    const baseY = 122;
+    const baseY = 118;
     const halfSpanPx = Math.min(165, Math.max(72, 48 + llAspectRatio * 7.2));
-    const liftAmp = Math.max(-55, Math.min(72, liftingLineEval.cl3dOp * 58));
+    const liftAmp = Math.max(-52, Math.min(70, liftingLineEval.cl3dOp * 56));
 
     const pts: Array<[number, number]> = [];
     for (let i = 0; i <= 40; i++) {
-      const s = -1 + (2 * i) / 40; // -1 to +1 along span
+      const s = -1 + (2 * i) / 40;
       const gammaNorm = Math.sqrt(Math.max(0, 1 - s * s));
       pts.push([cx + s * halfSpanPx, baseY - liftAmp * gammaNorm]);
     }
@@ -993,8 +1035,8 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
     return { cx, baseY, halfSpanPx, liftAmp, curveD, fillD };
   }, [llAspectRatio, liftingLineEval.cl3dOp]);
 
-  // Module 4: Flat-Plate Skin Friction & Concept Check Quiz
-  const [cfLogRe, setCfLogRe] = useState<number>(6.48); // ~3.0e6
+  // Module 4: Flat-Plate Skin Friction & Knowledge Check
+  const [cfLogRe, setCfLogRe] = useState<number>(6.48);
   const [cfXc, setCfXc] = useState<number>(0.5);
   const [cfChartMode, setCfChartMode] = useState<'reynolds' | 'chordwise'>('reynolds');
   const selectedRe = useMemo(() => Math.pow(10, cfLogRe), [cfLogRe]);
@@ -1046,14 +1088,14 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
         ],
         markers: [
           {
-            name: 'Station x/c (Lam)',
+            name: 'Station (Laminar)',
             color: '#059669',
             x: cfXc,
             y: Number((flatPlateEval.laminarLocalCf * 1000).toFixed(3)),
             radius: 5,
           },
           {
-            name: 'Station x/c (Turb)',
+            name: 'Station (Turbulent)',
             color: '#D97706',
             x: cfXc,
             y: Number((flatPlateEval.turbulentLocalCf * 1000).toFixed(3)),
@@ -1085,7 +1127,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
       xLabel: 'log₁₀(Re)',
       xFormat: (v) => `10^${v}`,
       yDomain: [0, 14],
-      yLabel: 'Cf̄ (×10⁻³)',
+      yLabel: 'Mean Cf̄ (×10⁻³)',
       series: [
         {
           name: 'Blasius Laminar Cf̄ (×10³)',
@@ -1104,14 +1146,14 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
       ],
       markers: [
         {
-          name: 'Selected Re (Lam)',
+          name: 'Selected Re (Laminar)',
           color: '#059669',
           x: cfLogRe,
           y: Number((flatPlateEval.laminarMeanCf * 1000).toFixed(3)),
           radius: 5,
         },
         {
-          name: 'Selected Re (Turb)',
+          name: 'Selected Re (Turbulent)',
           color: '#D97706',
           x: cfLogRe,
           y: Number((flatPlateEval.turbulentMeanCf * 1000).toFixed(3)),
@@ -1136,10 +1178,18 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
     return REFERENCE_ARTICLES.filter((r) => r.topic === refFilter);
   }, [refFilter]);
 
-  const activeModuleTopic = MODULE_TO_REF_TOPIC[activeModule];
+  const activeMeta = useMemo(
+    () => MODULE_META.find((m) => m.id === activeModule) ?? MODULE_META[0],
+    [activeModule]
+  );
+
+  const selectModuleAndScroll = (id: LearningModuleId) => {
+    setActiveModule(id);
+    workbenchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleJumpToModuleSources = () => {
-    setRefFilter(activeModuleTopic);
+    setRefFilter(activeMeta.refTopic);
     referencesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -1157,10 +1207,56 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
     navigate('/');
   };
 
+  const activeSnapshot = useMemo(() => {
+    if (activeModule === 'atmosphere') {
+      return {
+        title: 'Standard Atmosphere State',
+        primary: `M ${dimState.mach.toFixed(3)} · ${(altitudeM / 1000).toFixed(1)} km`,
+        secondary: `ρ = ${isaState.density_kg_m3.toFixed(3)} kg/m³ · Re = ${dimState.reynolds.toExponential(2)}`,
+      };
+    }
+    if (activeModule === 'cp-stall') {
+      return {
+        title: `${foilId.toUpperCase()} Section State`,
+        primary: `CL ${foilEval.cp.clIntegrated.toFixed(3)} at α = ${foilAoaDeg.toFixed(1)}°`,
+        secondary: foilEval.isStalled
+          ? `▲ Post-stall separation (${(foilEval.cp.separationXc * 100).toFixed(0)}% chord)`
+          : `● Attached flow (${foilEval.cp.suctionPercentage.toFixed(0)}% upper suction)`,
+      };
+    }
+    if (activeModule === 'lifting-line') {
+      return {
+        title: `${llModel.toUpperCase()} Finite Wing`,
+        primary: `L/D ${liftingLineEval.ldOp.toFixed(1)} · AR ${llAspectRatio.toFixed(1)}`,
+        secondary: `3D CL = ${liftingLineEval.cl3dOp.toFixed(3)} · Downwash ε = ${liftingLineEval.fw.downwashAngle_deg.toFixed(2)}°`,
+      };
+    }
+    return {
+      title: 'Boundary Layer & Review',
+      primary: `Re ${selectedRe.toExponential(1)} · ${correctCount}/${QUIZ_QUESTIONS.length} Quiz`,
+      secondary: `Blasius Cf̄ = ${(flatPlateEval.laminarMeanCf * 1000).toFixed(3)}×10⁻³ · Schlichting ${(flatPlateEval.turbulentMeanCf * 1000).toFixed(3)}×10⁻³`,
+    };
+  }, [
+    activeModule,
+    dimState.mach,
+    dimState.reynolds,
+    altitudeM,
+    isaState.density_kg_m3,
+    foilId,
+    foilEval,
+    foilAoaDeg,
+    llModel,
+    liftingLineEval,
+    llAspectRatio,
+    selectedRe,
+    correctCount,
+    flatPlateEval,
+  ]);
+
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col font-sans">
       {/* 1. Clean 3-Zone Top Bar */}
-      <header className="h-14 px-4 sm:px-6 border-b border-[var(--border)] bg-[var(--surface)] flex items-center justify-between gap-4 sm:gap-8 sticky top-0 z-30">
+      <header className="h-14 px-4 sm:px-6 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm flex items-center justify-between gap-4 sm:gap-8 sticky top-0 z-30">
         <Link
           to="/"
           className="text-base sm:text-lg font-bold tracking-tight text-[#161A1D] whitespace-nowrap shrink-0 flex items-center gap-2.5"
@@ -1170,28 +1266,21 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
         </Link>
 
         <nav
-          aria-label="Learning Lab Modules"
-          className="hidden lg:flex items-center gap-6 text-xs sm:text-sm font-semibold text-[#5C6670]"
+          aria-label="Learning Modules"
+          className="hidden lg:flex items-center gap-6 text-sm font-semibold text-[#5C6670]"
         >
-          {(
-            [
-              { id: 'atmosphere', label: 'ISA & Mach' },
-              { id: 'cp-stall', label: 'Cp & Stall' },
-              { id: 'lifting-line', label: 'Lifting-Line' },
-              { id: 'boundary-quiz', label: 'Skin Friction & Quiz' },
-            ] as const
-          ).map((item) => (
+          {MODULE_META.map((item) => (
             <button
               key={item.id}
               type="button"
-              onClick={() => setActiveModule(item.id)}
+              onClick={() => selectModuleAndScroll(item.id)}
               className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
                 activeModule === item.id
                   ? 'border-[#1769AA] text-[#1769AA]'
                   : 'border-transparent hover:text-[#161A1D]'
               }`}
             >
-              {item.label}
+              {item.navLabel}
             </button>
           ))}
           <button
@@ -1209,7 +1298,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
         <div className="flex items-center gap-2.5 shrink-0">
           <Link
             to="/"
-            className="px-3.5 py-2 rounded-lg bg-[#1769AA] hover:bg-[#145a92] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg bg-[#1769AA] hover:bg-[#12568C] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
           >
             <ArrowLeft weight="bold" className="w-3.5 h-3.5" />
             <span>Wind Tunnel</span>
@@ -1218,59 +1307,67 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
       </header>
 
       {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 py-5 sm:py-6 flex flex-col gap-6">
-        {/* Hero Header + Solver Transparency Statement */}
-        <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--border)]">
-          <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-mono text-[#5C6670] mb-1.5">
-              <span>Aerospace Simulation &amp; Learning Laboratory</span>
+      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-7">
+        {/* 2. Clean Editorial Hero */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch pb-6 border-b border-[var(--border)]">
+          <div className="lg:col-span-8 flex flex-col justify-center">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-mono text-[#5C6670] mb-2">
+              <span>Aerodynamics Learning Studio</span>
               <span aria-hidden="true">·</span>
-              <span>SI Units (m, s, kg, Pa, K, rad)</span>
+              <span>Interactive Flight Physics</span>
               <span aria-hidden="true">·</span>
-              <span>{REFERENCE_ARTICLES.length} Primary References</span>
+              <span>{REFERENCE_ARTICLES.length} Primary Papers</span>
             </div>
-            <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-[#161A1D] [text-wrap:balance]">
-              First-Principles Aerodynamics &amp; Regime Verification Lab
+            <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#161A1D] leading-[1.15] [text-wrap:balance] max-w-3xl">
+              How Airfoils, Wings &amp; Atmosphere Create Lift
             </h1>
-            <p className="text-xs sm:text-sm text-[#5C6670] mt-2 leading-relaxed">
-              Explore live International Standard Atmosphere physics, Prandtl–Glauert compressibility limits, surrogate chordwise pressure integration against NACA TR-824 data, and finite-wing lifting-line theory.
+            <p className="text-sm sm:text-[15px] text-[#5C6670] mt-3 leading-relaxed max-w-2xl">
+              Adjust flight altitude, angle of attack, aspect ratio, and Reynolds number to watch pressure, circulation, and boundary layers respond in real time.
             </p>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[#5C6670] lg:max-w-sm shrink-0 flex flex-col gap-2">
-            <div className="font-semibold text-[#161A1D] flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5">
-                <BookOpenText weight="duotone" className="w-4 h-4 text-[#1769AA]" />
-                <span>Solver Scope &amp; Citations</span>
-              </span>
+          <div className="lg:col-span-4 p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#5C6670]">{activeSnapshot.title}</span>
+              <span className="text-[11px] font-mono text-[#1769AA]">{activeMeta.num} Live</span>
+            </div>
+            <div>
+              <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#161A1D]">
+                {activeSnapshot.primary}
+              </div>
+              <div className="text-xs font-mono tabular-nums text-[#5C6670] mt-1">
+                {activeSnapshot.secondary}
+              </div>
+            </div>
+            <div className="pt-2.5 border-t border-[var(--border)] flex items-center justify-between gap-3 text-xs">
               <button
                 type="button"
                 onClick={handleJumpToModuleSources}
-                className="text-[11px] font-semibold text-[#1769AA] hover:underline whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1769AA] hover:underline whitespace-nowrap cursor-pointer"
               >
-                View module papers ↓
+                <BookOpenText weight="duotone" className="w-4 h-4" />
+                <span>Topic References ↓</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleLaunchBenchmarkIn3D(foilId, foilAoaDeg)}
+                className="inline-flex items-center gap-1 font-semibold text-[#161A1D] hover:text-[#1769AA] whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <span>Open 3D Tunnel</span>
+                <ArrowUpRight weight="bold" className="w-3.5 h-3.5" />
               </button>
             </div>
-            <p className="text-[11.5px] leading-snug">
-              Equations run directly from <span className="font-mono text-[#161A1D]">src/lib/aeroPhysics.ts</span>. 3D visualization uses a <strong className="text-[#161A1D]">{SOLVER_LABEL_3D}</strong> rather than a full 3D Navier–Stokes RANS/LES solver.
-            </p>
           </div>
         </section>
 
-        {/* Segmented Module Selector */}
+        {/* 3. Interactive Module Switcher */}
         <div
+          ref={workbenchRef}
           role="tablist"
-          aria-label="Learning Modules"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)]"
+          aria-label="Learning Studio Modules"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] scroll-mt-16"
         >
-          {(
-            [
-              { id: 'atmosphere', num: '01.', label: 'ISA & Mach' },
-              { id: 'cp-stall', num: '02.', label: 'Cp & Stall' },
-              { id: 'lifting-line', num: '03.', label: 'Lifting-Line' },
-              { id: 'boundary-quiz', num: '04.', label: 'Skin Friction & Quiz' },
-            ] as const
-          ).map((tab) => {
+          {MODULE_META.map((tab) => {
             const active = activeModule === tab.id;
             return (
               <button
@@ -1279,14 +1376,14 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveModule(tab.id)}
-                className={`px-3 py-2.5 rounded-lg text-[11px] sm:text-xs font-semibold text-left flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3.5 py-2.5 rounded-lg text-xs font-semibold text-left flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
                   active
                     ? 'bg-[#1769AA] text-white'
                     : 'text-[#5C6670] hover:text-[#161A1D] hover:bg-[var(--bg)]'
                 }`}
               >
                 <span className="font-mono opacity-80">{tab.num}</span>
-                <span className="truncate">{tab.label}</span>
+                <span className="truncate">{tab.tabLabel}</span>
               </button>
             );
           })}
@@ -1294,24 +1391,24 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
 
         {/* MODULE 01: ISA ATMOSPHERE & COMPRESSIBILITY */}
         {activeModule === 'atmosphere' && (
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-4 p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-4">
+          <section key="atmosphere" className="learn-panel-enter grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-4 p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-5">
               <div>
                 <h2 className="text-base font-bold text-[#161A1D] flex items-center gap-2">
                   <Gauge weight="duotone" className="w-4 h-4 text-[#1769AA]" />
-                  <span>01. Flight Envelope Inputs</span>
+                  <span>01. Flight Envelope</span>
                 </h2>
-                <p className="text-xs text-[#5C6670] mt-1">
-                  Adjust geopotential altitude (0–20 km), true airspeed, and reference chord to inspect ISA state and regime guardrails.
+                <p className="text-xs text-[#5C6670] mt-1 leading-relaxed">
+                  Vary altitude (0–20 km), airspeed, and wing chord to see how density, viscosity, and compressibility scale together.
                 </p>
               </div>
 
-              <div className="flex flex-col gap-3.5">
-                <label className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-4">
+                <label className="flex flex-col gap-2">
                   <div className="flex justify-between gap-2 text-xs font-semibold">
-                    <span>Geopotential Altitude h</span>
+                    <span>Altitude h</span>
                     <span className="font-mono tabular-nums text-[#1769AA] whitespace-nowrap">
-                      {altitudeM.toLocaleString()} m ({Math.round(altitudeM / ISA_CONSTANTS.FT_TO_M).toLocaleString()} ft)
+                      {altitudeM.toLocaleString()} m · {Math.round(altitudeM / ISA_CONSTANTS.FT_TO_M).toLocaleString()} ft
                     </span>
                   </div>
                   <input
@@ -1322,7 +1419,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                     value={altitudeM}
                     onChange={(e) => setAltitudeM(Number(e.target.value))}
                   />
-                  <div className="grid grid-cols-4 gap-1 text-[10.5px] font-mono">
+                  <div className="grid grid-cols-4 gap-1.5 text-[11px] font-mono">
                     {[
                       { label: '0 km', val: 0 },
                       { label: '5 km', val: 5000 },
@@ -1333,10 +1430,10 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                         key={p.val}
                         type="button"
                         onClick={() => setAltitudeM(p.val)}
-                        className={`py-1.5 rounded border cursor-pointer ${
+                        className={`py-1.5 rounded-md border transition-colors cursor-pointer ${
                           altitudeM === p.val
                             ? 'bg-[var(--accent-light)] border-[#1769AA] text-[#1769AA] font-bold'
-                            : 'bg-[var(--bg)] border-[var(--border)] text-[#5C6670]'
+                            : 'bg-[var(--bg)] border-[var(--border)] text-[#5C6670] hover:border-[#1769AA]'
                         }`}
                       >
                         {p.label}
@@ -1349,7 +1446,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                   <div className="flex justify-between gap-2 text-xs font-semibold">
                     <span>True Airspeed V∞</span>
                     <span className="font-mono tabular-nums text-[#1769AA] whitespace-nowrap">
-                      {velocityMs} m/s ({Math.round(velocityMs / ISA_CONSTANTS.KTS_TO_MS)} kts)
+                      {velocityMs} m/s · {Math.round(velocityMs / ISA_CONSTANTS.KTS_TO_MS)} kts
                     </span>
                   </div>
                   <input
@@ -1364,7 +1461,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
 
                 <label className="flex flex-col gap-1.5">
                   <div className="flex justify-between gap-2 text-xs font-semibold">
-                    <span>Reference Chord c</span>
+                    <span>Wing Chord c</span>
                     <span className="font-mono tabular-nums text-[#1769AA]">{chordM.toFixed(2)} m</span>
                   </div>
                   <input
@@ -1378,16 +1475,15 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                 </label>
               </div>
 
-              {/* Regime Warnings / Guardrails */}
-              <div className="pt-3 border-t border-[var(--border)] flex flex-col gap-2">
-                <div className="text-xs font-semibold text-[#161A1D]">Active Physical Guardrails</div>
+              <div className="pt-4 border-t border-[var(--border)] flex flex-col gap-2.5">
+                <div className="text-xs font-semibold text-[#161A1D]">Flight Regime</div>
                 {dimState.regimeWarnings.length === 0 ? (
-                  <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-start gap-2">
+                  <div className="flex items-start gap-2.5 text-xs text-emerald-900 bg-emerald-50/80 border border-emerald-200 rounded-lg p-3">
                     <CheckCircle weight="duotone" className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-semibold">Nominal: Incompressible Continuum (M ≤ 0.30)</div>
-                      <div className="text-[11px] opacity-90 mt-0.5">
-                        Standard incompressible Bernoulli relation Cp = 1 − (V/V∞)² holds accurately.
+                      <div className="font-semibold">Incompressible Subsonic Flow (M ≤ 0.30)</div>
+                      <div className="text-[11px] text-emerald-800 mt-0.5 leading-relaxed">
+                        Air density remains nearly constant across the airfoil, so standard Bernoulli pressure holds cleanly.
                       </div>
                     </div>
                   </div>
@@ -1395,18 +1491,18 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                   dimState.regimeWarnings.map((w) => (
                     <div
                       key={w.code}
-                      className={`p-2.5 rounded-lg border text-xs flex items-start gap-2 ${
+                      className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${
                         w.severity === 'critical'
-                          ? 'bg-red-50 border-red-200 text-red-900'
+                          ? 'bg-red-50/80 border-red-200 text-red-900'
                           : w.severity === 'warning'
-                          ? 'bg-amber-50 border-amber-200 text-amber-900'
-                          : 'bg-sky-50 border-sky-200 text-sky-900'
+                          ? 'bg-amber-50/80 border-amber-200 text-amber-900'
+                          : 'bg-sky-50/80 border-sky-200 text-sky-900'
                       }`}
                     >
                       <WarningCircle weight="duotone" className="w-4 h-4 shrink-0 mt-0.5" />
                       <div>
-                        <div className="font-semibold font-mono">{w.title}</div>
-                        <div className="text-[11px] opacity-90 mt-0.5">{w.detail}</div>
+                        <div className="font-semibold">{w.title}</div>
+                        <div className="text-[11px] opacity-90 mt-0.5 leading-relaxed">{w.detail}</div>
                       </div>
                     </div>
                   ))
@@ -1414,8 +1510,9 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
               </div>
             </div>
 
-            <div className="lg:col-span-8 flex flex-col gap-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="lg:col-span-8 flex flex-col gap-5">
+              {/* Unified Hairline KPI Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)] rounded-xl bg-[var(--surface)] border border-[var(--border)]">
                 {[
                   {
                     label: 'Temperature T',
@@ -1423,82 +1520,75 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                     sub: `${(isaState.temperature_K - 273.15).toFixed(1)} °C · ${altitudeM <= 11000 ? 'Troposphere' : 'Stratosphere'}`,
                   },
                   {
-                    label: 'Density ρ & Pressure P',
+                    label: 'Air Density ρ',
                     val: `${isaState.density_kg_m3.toFixed(4)} kg/m³`,
-                    sub: `${(isaState.pressure_Pa / 1000).toFixed(2)} kPa`,
+                    sub: `P = ${(isaState.pressure_Pa / 1000).toFixed(2)} kPa`,
                   },
                   {
-                    label: 'Mach & Speed of Sound',
+                    label: 'Mach Number',
                     val: `M ${dimState.mach.toFixed(3)}`,
-                    sub: `a = ${isaState.speedOfSound_ms.toFixed(1)} m/s · β⁻¹ = ×${dimState.prandtlGlauertFactor.toFixed(3)}`,
+                    sub: `a = ${isaState.speedOfSound_ms.toFixed(1)} m/s · β⁻¹ ×${dimState.prandtlGlauertFactor.toFixed(3)}`,
                   },
                   {
-                    label: 'Reynolds & Knudsen',
+                    label: 'Reynolds & q∞',
                     val: dimState.reynolds.toExponential(2),
-                    sub: `Kn = ${dimState.knudsen.toExponential(2)} · q∞ = ${(dimState.dynamicPressure_Pa / 1000).toFixed(2)} kPa`,
+                    sub: `q∞ = ${(dimState.dynamicPressure_Pa / 1000).toFixed(2)} kPa`,
                   },
                 ].map((m) => (
-                  <div
-                    key={m.label}
-                    className="p-3 sm:p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col justify-between gap-1"
-                  >
+                  <div key={m.label} className="p-3.5 sm:p-4 flex flex-col justify-between gap-1">
                     <span className="text-[11px] font-semibold text-[#5C6670]">{m.label}</span>
                     <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#161A1D]">
                       {m.val}
                     </span>
-                    <span className="text-[10.5px] sm:text-[11px] font-mono tabular-nums text-[#5C6670] break-words">
+                    <span className="text-[11px] font-mono tabular-nums text-[#5C6670] break-words">
                       {m.sub}
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-2">
+              <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-[#161A1D]">
-                    ISA Atmospheric Profile (0–20 km) &amp; Sutherland Viscosity
+                    Standard Atmosphere Profile (0–20 km)
                   </h3>
                   <span className="text-xs font-mono tabular-nums text-[#5C6670]">
-                    μ = {isaState.dynamicViscosity_Pa_s.toExponential(3)} Pa·s
+                    Viscosity μ = {isaState.dynamicViscosity_Pa_s.toExponential(3)} Pa·s
                   </span>
                 </div>
-                <D3LearningChart spec={isaChartSpec} ariaLabel="ISA Atmospheric Profile Chart" />
-              </div>
 
-              {/* Governing Equations & Live Substitution */}
-              <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-[#161A1D]">
-                    Governing Equations &amp; Live Values
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleJumpToModuleSources}
-                    className="text-xs font-semibold text-[#1769AA] hover:underline cursor-pointer"
-                  >
-                    Cited papers (U.S. Std Atm 1976 · Sutherland 1893 · Glauert 1928) →
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-lg bg-[var(--bg)] border border-[var(--border)] flex flex-col gap-1">
-                    <span className="font-semibold text-[#161A1D]">ISA Lapse &amp; Ideal Gas State</span>
-                    <span className="font-mono text-[11px] text-[#5C6670]">
+                <D3LearningChart spec={isaChartSpec} ariaLabel="Standard Atmosphere Profile Chart" />
+
+                {/* Clean Hairline Equations Strip (No nested boxes) */}
+                <div className="pt-4 border-t border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="flex flex-col gap-1">
+                    <div className="font-semibold text-[#161A1D]">Hydrostatic Lapse &amp; Ideal Gas</div>
+                    <div className="font-mono text-[11px] text-[#5C6670]">
                       {altitudeM <= 11000
                         ? `T = 288.15 − 0.0065·h = ${isaState.temperature_K.toFixed(2)} K`
-                        : `Isothermal T₁₁ = 216.65 K (Stratosphere)`}
-                    </span>
-                    <span className="font-mono text-[11px] text-[#1769AA] tabular-nums">
-                      ρ = P / (R·T) = {isaState.density_kg_m3.toFixed(4)} kg/m³ · a = √(γRT) = {isaState.speedOfSound_ms.toFixed(1)} m/s
-                    </span>
+                        : `Isothermal Lower Stratosphere: T₁₁ = 216.65 K`}
+                    </div>
+                    <div className="font-mono text-[11px] text-[#1769AA] tabular-nums">
+                      ρ = P/(R·T) = {isaState.density_kg_m3.toFixed(4)} kg/m³ · a = {isaState.speedOfSound_ms.toFixed(1)} m/s
+                    </div>
                   </div>
-                  <div className="p-3 rounded-lg bg-[var(--bg)] border border-[var(--border)] flex flex-col gap-1">
-                    <span className="font-semibold text-[#161A1D]">Sutherland μ(T) &amp; Prandtl–Glauert</span>
-                    <span className="font-mono text-[11px] text-[#5C6670]">
-                      μ = 1.458×10⁻⁶·T¹·⁵ / (T + 110.4) = {isaState.dynamicViscosity_Pa_s.toExponential(3)} Pa·s
-                    </span>
-                    <span className="font-mono text-[11px] text-[#1769AA] tabular-nums">
-                      Cp,corr = Cp,0 / √(1 − M²) · Active factor = ×{dimState.prandtlGlauertFactor.toFixed(3)}
-                    </span>
+                  <div className="flex flex-col gap-1 sm:border-l sm:border-[var(--border)] sm:pl-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#161A1D]">Sutherland Viscosity &amp; Compressibility</span>
+                      <button
+                        type="button"
+                        onClick={handleJumpToModuleSources}
+                        className="text-[11px] font-semibold text-[#1769AA] hover:underline whitespace-nowrap cursor-pointer"
+                      >
+                        Sources →
+                      </button>
+                    </div>
+                    <div className="font-mono text-[11px] text-[#5C6670]">
+                      μ = 1.458×10⁻⁶·T¹·⁵/(T + 110.4) = {isaState.dynamicViscosity_Pa_s.toExponential(3)} Pa·s
+                    </div>
+                    <div className="font-mono text-[11px] text-[#1769AA] tabular-nums">
+                      Cp,corr = Cp,0 / √(1 − M²) · Factor = ×{dimState.prandtlGlauertFactor.toFixed(3)}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1508,19 +1598,19 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
 
         {/* MODULE 02: SURFACE Cp(x/c), KUTTA CLOSURE & STALL */}
         {activeModule === 'cp-stall' && (
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-4 p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-4">
+          <section key="cp-stall" className="learn-panel-enter grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-4 p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-5">
               <div>
                 <h2 className="text-base font-bold text-[#161A1D] flex items-center gap-2">
                   <Wind weight="duotone" className="w-4 h-4 text-[#1769AA]" />
-                  <span>02. Airfoil Section &amp; Flow State</span>
+                  <span>02. Airfoil Pressure &amp; Stall</span>
                 </h2>
-                <p className="text-xs text-[#5C6670] mt-1">
-                  Compare integrated surrogate Cp profiles against digitized XFOIL / NACA TR-824 wind-tunnel stations.
+                <p className="text-xs text-[#5C6670] mt-1 leading-relaxed">
+                  See how camber, angle of attack, Mach number, and Reynolds number shape surface pressure and stall onset.
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 {(['naca0012', 'naca2412'] as const).map((id) => (
                   <button
                     key={id}
@@ -1537,6 +1627,58 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                 ))}
               </div>
 
+              <div className="flex flex-col gap-4">
+                <label className="flex flex-col gap-1.5">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span>Angle of Attack α</span>
+                    <span className="font-mono tabular-nums text-[#1769AA]">
+                      {foilAoaDeg >= 0 ? '+' : ''}
+                      {foilAoaDeg.toFixed(1)}°
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-12}
+                    max={22}
+                    step={0.5}
+                    value={foilAoaDeg}
+                    onChange={(e) => setFoilAoaDeg(Number(e.target.value))}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span>Freestream Mach M∞</span>
+                    <span className="font-mono tabular-nums text-[#1769AA]">{foilMach.toFixed(2)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={0.7}
+                    step={0.01}
+                    value={foilMach}
+                    onChange={(e) => setFoilMach(Number(e.target.value))}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span>Reynolds Number Re</span>
+                    <span className="font-mono tabular-nums text-[#1769AA]">
+                      {(foilReynolds / 1e6).toFixed(1)}×10⁶
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={500_000}
+                    max={9_000_000}
+                    step={250_000}
+                    value={foilReynolds}
+                    onChange={(e) => setFoilReynolds(Number(e.target.value))}
+                  />
+                </label>
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
@@ -1544,55 +1686,17 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                   setFoilReynolds(3_000_000);
                   setFoilAoaDeg(6.0);
                 }}
-                className="w-full py-2 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-semibold cursor-pointer transition-colors"
+                className="w-full py-2 px-3 rounded-lg bg-[var(--bg)] hover:bg-[var(--accent-light)] border border-[var(--border)] hover:border-[#1769AA] text-[#161A1D] text-xs font-semibold cursor-pointer transition-colors"
               >
-                Reset to Wind-Tunnel Benchmark (Re = 3.0×10⁶, M = 0.15)
+                Reset to Wind-Tunnel Baseline (Re 3.0×10⁶, M 0.15)
               </button>
 
-              <label className="flex flex-col gap-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span>Angle of Attack α</span>
-                  <span className="font-mono tabular-nums text-[#1769AA]">
-                    {foilAoaDeg >= 0 ? '+' : ''}
-                    {foilAoaDeg.toFixed(1)}°
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={-12}
-                  max={22}
-                  step={0.5}
-                  value={foilAoaDeg}
-                  onChange={(e) => setFoilAoaDeg(Number(e.target.value))}
-                />
-              </label>
-
-              <label className="flex flex-col gap-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span>Freestream Mach M∞</span>
-                  <span className="font-mono tabular-nums text-[#1769AA]">{foilMach.toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.05}
-                  max={0.7}
-                  step={0.01}
-                  value={foilMach}
-                  onChange={(e) => setFoilMach(Number(e.target.value))}
-                />
-              </label>
-
-              <div className="p-3 rounded-lg bg-[var(--bg)] border border-[var(--border)] text-xs font-mono tabular-nums flex flex-col gap-1.5">
+              {/* Hairline Readouts */}
+              <div className="pt-4 border-t border-[var(--border)] text-xs font-mono tabular-nums flex flex-col gap-2">
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#5C6670]">Integrated CL (upper + lower):</span>
+                  <span className="text-[#5C6670]">Upper + Lower Lift:</span>
                   <span className="font-bold text-[#161A1D]">
                     {foilEval.cp.clUpper.toFixed(3)} + {foilEval.cp.clLower.toFixed(3)} = {foilEval.cp.clIntegrated.toFixed(3)}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#5C6670]">Upper Suction Share:</span>
-                  <span className="font-semibold text-[#1769AA]">
-                    {foilEval.cp.suctionPercentage.toFixed(1)}% / {foilEval.cp.compressionPercentage.toFixed(1)}%
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -1600,15 +1704,15 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                   <span className="font-semibold text-emerald-700">{foilEval.cp.kuttaTeDeltaCp.toFixed(4)}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#5C6670]">Kirchhoff Factor K_sep:</span>
+                  <span className="text-[#5C6670]">Kirchhoff Separation K_sep:</span>
                   <span className="font-semibold text-[#161A1D]">
                     {foilEval.sep.kirchhoffLiftFactor.toFixed(3)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#5C6670]">Est. x_tr / x_sep (Upper):</span>
-                  <span className={foilEval.cp.separationXc < 0.95 ? 'font-bold text-red-700' : 'font-semibold text-[#161A1D]'}>
-                    {(foilEval.cp.xTransitionUpper * 100).toFixed(0)}% / {(foilEval.cp.separationXc * 100).toFixed(1)}%
+                  <span className="text-[#5C6670]">Effective Stall Angle:</span>
+                  <span className="font-semibold text-[#161A1D]">
+                    ±{foilEval.effStall.toFixed(1)}°
                   </span>
                 </div>
               </div>
@@ -1616,99 +1720,128 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
               <button
                 type="button"
                 onClick={() => handleLaunchBenchmarkIn3D(foilId, foilAoaDeg)}
-                className="w-full py-2.5 px-3 rounded-lg bg-[#1769AA] hover:bg-[#145a92] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="w-full py-2.5 px-4 rounded-lg bg-[#1769AA] hover:bg-[#12568C] text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <Play weight="fill" className="w-3.5 h-3.5" />
-                <span>Launch Matched {foilId.toUpperCase()} in 3D Tunnel</span>
+                <span>Test {foilId.toUpperCase()} in 3D Wind Tunnel</span>
               </button>
             </div>
 
-            <div className="lg:col-span-8 flex flex-col gap-4">
-              {/* Live SVG Airfoil Geometry Diagram */}
-              <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-[#161A1D]">
-                    Section Geometry, Suction Vectors &amp; Boundary-Layer Landmarks
-                  </h3>
+            <div className="lg:col-span-8 flex flex-col gap-5">
+              {/* Unified 4-KPI Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)] rounded-xl bg-[var(--surface)] border border-[var(--border)]">
+                <div className="p-3.5 flex flex-col gap-1">
+                  <span className="text-[11px] font-semibold text-[#5C6670]">Integrated 2D Cl</span>
+                  <span className="text-lg font-bold font-mono tabular-nums text-[#161A1D]">
+                    {foilEval.cp.clIntegrated.toFixed(3)}
+                  </span>
+                </div>
+                <div className="p-3.5 flex flex-col gap-1">
+                  <span className="text-[11px] font-semibold text-[#5C6670]">Upper Suction Share</span>
+                  <span className="text-lg font-bold font-mono tabular-nums text-[#1769AA]">
+                    {foilEval.cp.suctionPercentage.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="p-3.5 flex flex-col gap-1">
+                  <span className="text-[11px] font-semibold text-[#5C6670]">Boundary State</span>
                   <span
-                    className={`text-xs font-mono font-semibold ${
+                    className={`text-sm font-bold font-mono ${
                       foilEval.isStalled ? 'text-red-700' : 'text-emerald-700'
                     }`}
                   >
-                    {foilEval.isStalled ? '▲ Post-Stall Separation' : '● Attached Flow'}
+                    {foilEval.isStalled ? '▲ Post-Stall' : '● Attached'}
                   </span>
                 </div>
-                <svg viewBox="0 0 420 210" className="w-full h-[190px] rounded-lg bg-[var(--bg)] border border-[var(--border)]">
-                  {/* Freestream inflow arrows */}
-                  {[48, 105, 162].map((y) => (
-                    <g key={y} stroke="#CBD5E1" strokeWidth="1.2">
-                      <line x1="16" y1={y} x2="54" y2={y} />
-                      <polyline points={`48,${y - 3} 54,${y} 48,${y + 3}`} fill="none" />
-                    </g>
+                <div className="p-3.5 flex flex-col gap-1">
+                  <span className="text-[11px] font-semibold text-[#5C6670]">x_tr / x_sep (Upper)</span>
+                  <span className="text-sm font-bold font-mono tabular-nums text-[#161A1D]">
+                    {(foilEval.cp.xTransitionUpper * 100).toFixed(0)}% / {(foilEval.cp.separationXc * 100).toFixed(0)}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Animated Section Geometry Diagram */}
+              <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-[#161A1D]">
+                    Airfoil Section, Streamlines &amp; Pressure Vectors
+                  </h3>
+                  <span className="text-xs font-mono text-[#5C6670]">
+                    {foilId.toUpperCase()} · α = {foilAoaDeg.toFixed(1)}°
+                  </span>
+                </div>
+                <svg viewBox="0 0 420 210" className="w-full h-[200px] rounded-lg bg-[var(--bg)] border border-[var(--border)]">
+                  {/* Animated incoming streamlines */}
+                  {foilSvgGeometry.streamPaths.map((d, i) => (
+                    <path
+                      key={i}
+                      d={d}
+                      fill="none"
+                      stroke="#94A3B8"
+                      strokeWidth="1.2"
+                      className="airflow-streamline"
+                      opacity="0.7"
+                    />
                   ))}
-                  {/* Upper suction normal vectors */}
+                  {/* Upper suction / pressure vectors */}
                   {foilSvgGeometry.suctionArrows.map((arr, idx) => (
-                    <g key={idx} stroke={arr.isSuction ? '#0284C7' : '#D97706'} strokeWidth="1.3" opacity="0.85">
+                    <g key={idx} stroke={arr.isSuction ? '#0284C7' : '#D97706'} strokeWidth="1.4" opacity="0.9">
                       <line x1={arr.x1} y1={arr.y1} x2={arr.x2} y2={arr.y2} />
-                      <circle cx={arr.x2} cy={arr.y2} r="1.6" fill={arr.isSuction ? '#0284C7' : '#D97706'} />
+                      <circle cx={arr.x2} cy={arr.y2} r="1.8" fill={arr.isSuction ? '#0284C7' : '#D97706'} />
                     </g>
                   ))}
                   {/* Chord and mean camber lines */}
                   <path d={foilSvgGeometry.chordD} stroke="#94A3B8" strokeWidth="1" strokeDasharray="3 3" fill="none" />
-                  <path d={foilSvgGeometry.camberD} stroke="#059669" strokeWidth="1" strokeDasharray="2 2" fill="none" />
+                  <path d={foilSvgGeometry.camberD} stroke="#059669" strokeWidth="1.1" strokeDasharray="2 2" fill="none" />
                   {/* Airfoil section */}
                   <path
                     d={foilSvgGeometry.pathD}
                     fill="rgba(23, 105, 170, 0.14)"
                     stroke="#1769AA"
-                    strokeWidth="2"
+                    strokeWidth="2.1"
                   />
-                  {/* Stagnation marker */}
-                  <circle cx={foilSvgGeometry.stagPt[0]} cy={foilSvgGeometry.stagPt[1]} r="4.5" fill="#F59E0B" />
-                  {/* Transition marker */}
-                  <circle cx={foilSvgGeometry.trPt[0]} cy={foilSvgGeometry.trPt[1]} r="4.5" fill="#059669" />
-                  {/* Separation marker */}
+                  <circle cx={foilSvgGeometry.stagPt[0]} cy={foilSvgGeometry.stagPt[1]} r="4.5" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="1.2" />
+                  <circle cx={foilSvgGeometry.trPt[0]} cy={foilSvgGeometry.trPt[1]} r="4.5" fill="#059669" stroke="#FFFFFF" strokeWidth="1.2" />
                   {foilEval.cp.separationXc < 0.99 && (
-                    <circle cx={foilSvgGeometry.sepPt[0]} cy={foilSvgGeometry.sepPt[1]} r="4.5" fill="#DC2626" />
+                    <circle cx={foilSvgGeometry.sepPt[0]} cy={foilSvgGeometry.sepPt[1]} r="4.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.2" />
                   )}
                 </svg>
 
-                {/* Uncrowded marker readout strip */}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#5C6670]">
-                  <span>● Amber: Stagnation ({(foilEval.cp.stagnationXc * 100).toFixed(1)}% c)</span>
-                  <span className="text-emerald-700">● Green: Transition x_tr ({(foilEval.cp.xTransitionUpper * 100).toFixed(0)}% c)</span>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] font-mono text-[#5C6670]">
+                  <span className="text-amber-700">Stagnation: {(foilEval.cp.stagnationXc * 100).toFixed(1)}% c</span>
+                  <span className="text-emerald-700">Transition x_tr: {(foilEval.cp.xTransitionUpper * 100).toFixed(0)}% c</span>
                   {foilEval.cp.separationXc < 0.99 && (
-                    <span className="text-red-700">● Red: Separation x_sep ({(foilEval.cp.separationXc * 100).toFixed(1)}% c)</span>
+                    <span className="text-red-700">Separation x_sep: {(foilEval.cp.separationXc * 100).toFixed(1)}% c</span>
                   )}
-                  <span className="text-[#0284C7]">│ Suction (−Cp) normal vectors</span>
+                  <span className="text-[#0284C7]">Arrows: Upper Suction (−Cp)</span>
                 </div>
               </div>
 
               {/* Live Cp(x/c) Chart */}
-              <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-2">
+              <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-[#161A1D]">
-                    Chordwise Pressure Coefficient Cp(x/c) vs. XFOIL Reference
+                    Chordwise Pressure Distribution Cp(x/c) vs. XFOIL
                   </h3>
                   <span className="text-xs font-mono text-[#5C6670]">
-                    PG Factor ×{(1 / foilEval.beta).toFixed(3)}
+                    Compressibility β⁻¹ ×{(1 / foilEval.beta).toFixed(3)}
                   </span>
                 </div>
-                <D3LearningChart spec={cpChartSpec} ariaLabel="Chordwise Pressure Coefficient Cp Chart" />
-              </div>
 
-              <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="text-[#5C6670]">
-                  <strong className="text-[#161A1D]">Method Note: </strong>
-                  Lift integrates <span className="font-mono text-[#161A1D]">CL = ∫(Cp,lower − Cp,upper) d(x/c)</span> with Kirchhoff post-stall roll-off <span className="font-mono text-[#161A1D]">((1 + √x_sep)/2)²</span>.
+                <D3LearningChart spec={cpChartSpec} ariaLabel="Chordwise Pressure Coefficient Cp Chart" />
+
+                <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C6670]">
+                  <span>
+                    Lift integrates <span className="font-mono text-[#161A1D]">CL = ∫(Cp,lower − Cp,upper) d(x/c)</span> with Kirchhoff trailing-edge separation factor.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleJumpToModuleSources}
+                    className="font-semibold text-[#1769AA] hover:underline whitespace-nowrap cursor-pointer"
+                  >
+                    NACA TR-824 &amp; XFOIL sources →
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleJumpToModuleSources}
-                  className="font-semibold text-[#1769AA] hover:underline whitespace-nowrap cursor-pointer"
-                >
-                  NACA TR-824, XFOIL &amp; Kirchhoff sources →
-                </button>
               </div>
             </div>
           </section>
@@ -1716,19 +1849,19 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
 
         {/* MODULE 03: PRANDTL FINITE-WING LIFTING-LINE */}
         {activeModule === 'lifting-line' && (
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-4 p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-4">
+          <section key="lifting-line" className="learn-panel-enter grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-4 p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-5">
               <div>
                 <h2 className="text-base font-bold text-[#161A1D] flex items-center gap-2">
                   <CompassRose weight="duotone" className="w-4 h-4 text-[#1769AA]" />
                   <span>03. Finite-Wing Planform</span>
                 </h2>
-                <p className="text-xs text-[#5C6670] mt-1">
-                  Observe how finite Aspect Ratio AR and Oswald efficiency e project 2D wind-tunnel sections into 3D wing performance.
+                <p className="text-xs text-[#5C6670] mt-1 leading-relaxed">
+                  Explore how wingspan Aspect Ratio AR and span efficiency e convert 2D airfoil sections into 3D finite wings.
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 {(['naca0012', 'naca2412'] as const).map((id) => (
                   <button
                     key={id}
@@ -1737,10 +1870,10 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                       setLlModel(id);
                       setLlCd0(AIRCRAFT_MODELS[id].cd0);
                     }}
-                    className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
+                    className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                       llModel === id
                         ? 'bg-[#1769AA] border-[#1769AA] text-white'
-                        : 'bg-[var(--bg)] border-[var(--border)] text-[#161A1D]'
+                        : 'bg-[var(--bg)] border-[var(--border)] text-[#161A1D] hover:border-[#1769AA]'
                     }`}
                   >
                     {id.toUpperCase()}
@@ -1748,77 +1881,79 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                 ))}
               </div>
 
-              <label className="flex flex-col gap-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span>Aspect Ratio AR = b² / S</span>
-                  <span className="font-mono tabular-nums text-[#1769AA]">{llAspectRatio.toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={3.0}
-                  max={18.0}
-                  step={0.2}
-                  value={llAspectRatio}
-                  onChange={(e) => setLlAspectRatio(Number(e.target.value))}
-                />
-                <div className="grid grid-cols-3 gap-1 text-[10.5px] font-mono">
-                  {[
-                    { label: 'Stubby 4.0', val: 4.0 },
-                    { label: 'GA 6.9', val: 6.88 },
-                    { label: 'Sailplane 16', val: 16.0 },
-                  ].map((p) => (
-                    <button
-                      key={p.val}
-                      type="button"
-                      onClick={() => setLlAspectRatio(p.val)}
-                      className={`py-1.5 rounded border cursor-pointer ${
-                        Math.abs(llAspectRatio - p.val) < 0.05
-                          ? 'bg-[var(--accent-light)] border-[#1769AA] text-[#1769AA] font-bold'
-                          : 'bg-[var(--bg)] border-[var(--border)] text-[#5C6670] hover:border-[#1769AA]'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-              </label>
+              <div className="flex flex-col gap-4">
+                <label className="flex flex-col gap-2">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span>Aspect Ratio AR = b² / S</span>
+                    <span className="font-mono tabular-nums text-[#1769AA]">{llAspectRatio.toFixed(2)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={3.0}
+                    max={18.0}
+                    step={0.2}
+                    value={llAspectRatio}
+                    onChange={(e) => setLlAspectRatio(Number(e.target.value))}
+                  />
+                  <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+                    {[
+                      { label: 'Stubby 4.0', val: 4.0 },
+                      { label: 'Trainer 6.9', val: 6.88 },
+                      { label: 'Glider 16', val: 16.0 },
+                    ].map((p) => (
+                      <button
+                        key={p.val}
+                        type="button"
+                        onClick={() => setLlAspectRatio(p.val)}
+                        className={`py-1.5 rounded-md border transition-colors cursor-pointer ${
+                          Math.abs(llAspectRatio - p.val) < 0.05
+                            ? 'bg-[var(--accent-light)] border-[#1769AA] text-[#1769AA] font-bold'
+                            : 'bg-[var(--bg)] border-[var(--border)] text-[#5C6670] hover:border-[#1769AA]'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </label>
 
-              <label className="flex flex-col gap-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span>Oswald Span Efficiency e</span>
-                  <span className="font-mono tabular-nums text-[#1769AA]">{llOswaldE.toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.6}
-                  max={0.98}
-                  step={0.01}
-                  value={llOswaldE}
-                  onChange={(e) => setLlOswaldE(Number(e.target.value))}
-                />
-              </label>
+                <label className="flex flex-col gap-1.5">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span>Oswald Efficiency e</span>
+                    <span className="font-mono tabular-nums text-[#1769AA]">{llOswaldE.toFixed(2)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={0.98}
+                    step={0.01}
+                    value={llOswaldE}
+                    onChange={(e) => setLlOswaldE(Number(e.target.value))}
+                  />
+                </label>
 
-              <label className="flex flex-col gap-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span>Angle of Attack α</span>
-                  <span className="font-mono tabular-nums text-[#1769AA]">
-                    {llAoaDeg >= 0 ? '+' : ''}
-                    {llAoaDeg.toFixed(1)}°
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={-8}
-                  max={14}
-                  step={0.5}
-                  value={llAoaDeg}
-                  onChange={(e) => setLlAoaDeg(Number(e.target.value))}
-                />
-              </label>
+                <label className="flex flex-col gap-1.5">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span>Angle of Attack α</span>
+                    <span className="font-mono tabular-nums text-[#1769AA]">
+                      {llAoaDeg >= 0 ? '+' : ''}
+                      {llAoaDeg.toFixed(1)}°
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-8}
+                    max={14}
+                    step={0.5}
+                    value={llAoaDeg}
+                    onChange={(e) => setLlAoaDeg(Number(e.target.value))}
+                  />
+                </label>
+              </div>
 
-              <div className="p-3 rounded-lg bg-[var(--bg)] border border-[var(--border)] text-xs font-mono tabular-nums flex flex-col gap-1.5">
+              <div className="pt-4 border-t border-[var(--border)] text-xs font-mono tabular-nums flex flex-col gap-2">
                 <div className="flex justify-between">
-                  <span className="text-[#5C6670]">Finite Slope Factor:</span>
+                  <span className="text-[#5C6670]">Finite Lift Factor:</span>
                   <span className="font-bold text-[#161A1D]">×{liftingLineEval.finiteFactor.toFixed(3)}</span>
                 </div>
                 <div className="flex justify-between">
@@ -1828,19 +1963,13 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#5C6670]">αi / Downwash ε = 2αi:</span>
-                  <span className="font-semibold text-[#161A1D]">
-                    {liftingLineEval.fw.inducedAlpha_deg.toFixed(2)}° / {liftingLineEval.fw.downwashAngle_deg.toFixed(2)}°
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#5C6670]">CD = CD0 + CDi:</span>
+                  <span className="text-[#5C6670]">Induced Drag CDi:</span>
                   <span className="font-semibold text-amber-700">
-                    {llCd0.toFixed(4)} + {liftingLineEval.fw.cdi.toFixed(4)} = {liftingLineEval.cdTotal.toFixed(4)}
+                    {liftingLineEval.fw.cdi.toFixed(4)} (Total {liftingLineEval.cdTotal.toFixed(4)})
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#5C6670]">Operating L/D (Max Theory):</span>
+                  <span className="text-[#5C6670]">Operating L/D (Max):</span>
                   <span className="font-semibold text-emerald-700">
                     {liftingLineEval.ldOp.toFixed(1)} ({liftingLineEval.ldMaxTheory.toFixed(1)})
                   </span>
@@ -1848,20 +1977,45 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
               </div>
             </div>
 
-            <div className="lg:col-span-8 flex flex-col gap-4">
-              {/* Interactive Chart with CL vs alpha OR Drag Polar toggle */}
-              <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-2.5">
+            <div className="lg:col-span-8 flex flex-col gap-5">
+              {/* Unified 3-Metric Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)] rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs font-mono tabular-nums">
+                <div className="p-4">
+                  <div className="text-[#5C6670] font-sans font-semibold">Induced Angle αi / Downwash ε</div>
+                  <div className="text-base sm:text-lg font-bold text-[#161A1D] mt-1">
+                    {liftingLineEval.fw.inducedAlpha_deg.toFixed(2)}° / {liftingLineEval.fw.downwashAngle_deg.toFixed(2)}°
+                  </div>
+                </div>
+                <div className="p-4">
+                  <div className="text-[#5C6670] font-sans font-semibold">Elliptic Peak Circulation Γ₀</div>
+                  <div className="text-base sm:text-lg font-bold text-[#1769AA] mt-1">
+                    {liftingLineEval.fw.ellipticRootCirculation_m2_s.toFixed(1)} m²/s
+                  </div>
+                </div>
+                <div className="p-4">
+                  <div className="text-[#5C6670] font-sans font-semibold">Induced Drag Share CDi / CD</div>
+                  <div className="text-base sm:text-lg font-bold text-amber-700 mt-1">
+                    {liftingLineEval.cdTotal > 1e-5
+                      ? ((liftingLineEval.fw.cdi / liftingLineEval.cdTotal) * 100).toFixed(1)
+                      : '0.0'}
+                    %
+                  </div>
+                </div>
+              </div>
+
+              {/* Lift Curve / Drag Polar Chart */}
+              <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-[#161A1D]">
                     {llChartMode === 'lift-curve'
-                      ? 'Prandtl Lifting-Line Projection: 2D Airfoil vs. 3D Finite Wing'
-                      : 'Finite-Wing Drag Polar: Total Drag CD = CD0 + CL² / (π·e·AR)'}
+                      ? 'Prandtl Lifting-Line: 2D Airfoil vs. 3D Finite Wing'
+                      : 'Finite-Wing Drag Polar: CD = CD0 + CL² / (π·e·AR)'}
                   </h3>
-                  <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] text-[11px] font-semibold">
+                  <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] text-xs font-semibold">
                     <button
                       type="button"
                       onClick={() => setLlChartMode('lift-curve')}
-                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                         llChartMode === 'lift-curve'
                           ? 'bg-[#1769AA] text-white'
                           : 'text-[#5C6670] hover:text-[#161A1D]'
@@ -1872,7 +2026,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                     <button
                       type="button"
                       onClick={() => setLlChartMode('drag-polar')}
-                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                         llChartMode === 'drag-polar'
                           ? 'bg-[#1769AA] text-white'
                           : 'text-[#5C6670] hover:text-[#161A1D]'
@@ -1882,21 +2036,25 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                     </button>
                   </div>
                 </div>
+
                 <D3LearningChart spec={llChartSpec} ariaLabel="Prandtl Lifting-Line Polar Chart" />
               </div>
 
-              {/* Spanwise Elliptic Circulation & Tip Vortex Visualization */}
-              <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-2">
+              {/* Elliptic Circulation Diagram */}
+              <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-[#161A1D]">
-                    Elliptic Spanwise Circulation Γ(y) = Γ₀·√(1 − (2y/b)²) &amp; Tip Roll-Up
+                    Elliptic Spanwise Lift Distribution Γ(y) &amp; Tip Vortices
                   </h3>
-                  <span className="text-xs font-mono text-[#5C6670]">
-                    Γ₀ = {liftingLineEval.fw.ellipticRootCirculation_m2_s.toFixed(1)} m²/s
-                  </span>
+                  <button
+                    type="button"
+                    onClick={handleJumpToModuleSources}
+                    className="text-xs font-semibold text-[#1769AA] hover:underline whitespace-nowrap cursor-pointer"
+                  >
+                    Prandtl NACA 116 &amp; Helmbold →
+                  </button>
                 </div>
                 <svg viewBox="0 0 420 155" className="w-full h-[145px] rounded-lg bg-[var(--bg)] border border-[var(--border)]">
-                  {/* Wing spar axis */}
                   <line
                     x1={ellipticSvgData.cx - ellipticSvgData.halfSpanPx}
                     y1={ellipticSvgData.baseY}
@@ -1906,10 +2064,8 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                     strokeWidth="2.5"
                     strokeLinecap="round"
                   />
-                  {/* Elliptic circulation fill and curve */}
                   <path d={ellipticSvgData.fillD} fill="rgba(23, 105, 170, 0.16)" />
                   <path d={ellipticSvgData.curveD} fill="none" stroke="#1769AA" strokeWidth="2.2" />
-                  {/* Root peak vector */}
                   <line
                     x1={ellipticSvgData.cx}
                     y1={ellipticSvgData.baseY}
@@ -1919,15 +2075,12 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                     strokeWidth="1.2"
                     strokeDasharray="3 2"
                   />
-                  {/* Wingtip vortex curl indicators */}
                   {[-1, 1].map((side) => {
                     const tx = ellipticSvgData.cx + side * ellipticSvgData.halfSpanPx;
                     const ty = ellipticSvgData.baseY;
                     return (
                       <g key={side} stroke="#D97706" strokeWidth="1.5" fill="none">
-                        <path
-                          d={`M ${tx} ${ty - 10} A 10 10 0 1 ${side > 0 ? 1 : 0} ${tx} ${ty + 10}`}
-                        />
+                        <path d={`M ${tx} ${ty - 10} A 10 10 0 1 ${side > 0 ? 1 : 0} ${tx} ${ty + 10}`} />
                         <circle cx={tx} cy={ty} r="3" fill="#D97706" />
                       </g>
                     );
@@ -1944,119 +2097,106 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                   </text>
                 </svg>
               </div>
-
-              <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono tabular-nums">
-                <div>
-                  <div className="text-[#5C6670]">Induced Angle αi</div>
-                  <div className="text-base font-bold text-[#161A1D] mt-0.5">
-                    {liftingLineEval.fw.inducedAlpha_deg.toFixed(2)}° ({liftingLineEval.fw.inducedAlpha_rad.toFixed(4)} rad)
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[#5C6670]">Inferred vs. Elliptic Peak Γ</div>
-                  <div className="text-base font-bold text-[#1769AA] mt-0.5">
-                    {liftingLineEval.fw.equivalentCirculation_m2_s.toFixed(1)} / {liftingLineEval.fw.ellipticRootCirculation_m2_s.toFixed(1)} m²/s
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[#5C6670]">Induced Drag Fraction CDi / CD</div>
-                  <div className="text-base font-bold text-amber-700 mt-0.5">
-                    {liftingLineEval.cdTotal > 1e-5
-                      ? ((liftingLineEval.fw.cdi / liftingLineEval.cdTotal) * 100).toFixed(1)
-                      : '0.0'}
-                    %
-                  </div>
-                </div>
-              </div>
             </div>
           </section>
         )}
 
-        {/* MODULE 04: FLAT-PLATE SKIN FRICTION & CONCEPT VERIFICATION QUIZ */}
+        {/* MODULE 04: FLAT-PLATE SKIN FRICTION & KNOWLEDGE CHECK */}
         {activeModule === 'boundary-quiz' && (
-          <section className="flex flex-col gap-6">
+          <section key="boundary-quiz" className="learn-panel-enter flex flex-col gap-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-5 p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-4">
+              <div className="lg:col-span-5 p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-5">
                 <div>
                   <h2 className="text-base font-bold text-[#161A1D] flex items-center gap-2">
                     <ArrowUpRight weight="duotone" className="w-4 h-4 text-[#1769AA]" />
-                    <span>04. Flat-Plate Skin Friction Reference</span>
+                    <span>04. Boundary Layer &amp; Skin Friction</span>
                   </h2>
-                  <p className="text-xs text-[#5C6670] mt-1">
-                    Compare local Cf,x against plate-averaged Cf̄ for Blasius laminar and Schlichting turbulent boundary layers.
+                  <p className="text-xs text-[#5C6670] mt-1 leading-relaxed">
+                    Compare local shear Cf,x and plate-averaged Cf̄ across laminar Blasius and turbulent Schlichting boundary layers.
                   </p>
                 </div>
 
-                <label className="flex flex-col gap-1.5">
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span>Chord Reynolds Number Re</span>
-                    <span className="font-mono tabular-nums text-[#1769AA]">
-                      {selectedRe.toExponential(2)}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={4.0}
-                    max={8.0}
-                    step={0.05}
-                    value={cfLogRe}
-                    onChange={(e) => setCfLogRe(Number(e.target.value))}
-                  />
-                </label>
+                <div className="flex flex-col gap-4">
+                  <label className="flex flex-col gap-1.5">
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span>Chord Reynolds Number Re</span>
+                      <span className="font-mono tabular-nums text-[#1769AA]">
+                        {selectedRe.toExponential(2)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={4.0}
+                      max={8.0}
+                      step={0.05}
+                      value={cfLogRe}
+                      onChange={(e) => setCfLogRe(Number(e.target.value))}
+                    />
+                  </label>
 
-                <label className="flex flex-col gap-1.5">
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span>Local Station x/c (for Cf,x)</span>
-                    <span className="font-mono tabular-nums text-[#1769AA]">
-                      {(cfXc * 100).toFixed(0)}% (Re_x = {selectedLocalRe.toExponential(2)})
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.05}
-                    max={1.0}
-                    step={0.05}
-                    value={cfXc}
-                    onChange={(e) => setCfXc(Number(e.target.value))}
-                  />
-                </label>
+                  <label className="flex flex-col gap-1.5">
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span>Chord Station x/c (for Local Cf,x)</span>
+                      <span className="font-mono tabular-nums text-[#1769AA]">
+                        {(cfXc * 100).toFixed(0)}% · Re_x = {selectedLocalRe.toExponential(2)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={1.0}
+                      step={0.05}
+                      value={cfXc}
+                      onChange={(e) => setCfXc(Number(e.target.value))}
+                    />
+                  </label>
+                </div>
 
-                <div className="p-3 rounded-lg bg-[var(--bg)] border border-[var(--border)] text-xs font-mono tabular-nums grid grid-cols-2 gap-2.5">
+                <div className="pt-4 border-t border-[var(--border)] text-xs font-mono tabular-nums grid grid-cols-2 gap-3">
                   <div>
-                    <div className="text-[#5C6670] text-[10.5px]">Blasius Local Cf,x</div>
-                    <div className="font-bold text-emerald-700">{flatPlateEval.laminarLocalCf.toFixed(5)}</div>
+                    <div className="text-[#5C6670] text-[11px] font-sans">Blasius Local Cf,x</div>
+                    <div className="font-bold text-emerald-700 mt-0.5">{flatPlateEval.laminarLocalCf.toFixed(5)}</div>
                   </div>
                   <div>
-                    <div className="text-[#5C6670] text-[10.5px]">Blasius Mean Cf̄</div>
-                    <div className="font-bold text-emerald-700">{flatPlateEval.laminarMeanCf.toFixed(5)}</div>
+                    <div className="text-[#5C6670] text-[11px] font-sans">Blasius Mean Cf̄</div>
+                    <div className="font-bold text-emerald-700 mt-0.5">{flatPlateEval.laminarMeanCf.toFixed(5)}</div>
                   </div>
                   <div>
-                    <div className="text-[#5C6670] text-[10.5px]">Schlichting Local Cf,x</div>
-                    <div className="font-bold text-amber-700">{flatPlateEval.turbulentLocalCf.toFixed(5)}</div>
+                    <div className="text-[#5C6670] text-[11px] font-sans">Schlichting Local Cf,x</div>
+                    <div className="font-bold text-amber-700 mt-0.5">{flatPlateEval.turbulentLocalCf.toFixed(5)}</div>
                   </div>
                   <div>
-                    <div className="text-[#5C6670] text-[10.5px]">Schlichting Mean Cf̄</div>
-                    <div className="font-bold text-amber-700">{flatPlateEval.turbulentMeanCf.toFixed(5)}</div>
+                    <div className="text-[#5C6670] text-[11px] font-sans">Schlichting Mean Cf̄</div>
+                    <div className="font-bold text-amber-700 mt-0.5">{flatPlateEval.turbulentMeanCf.toFixed(5)}</div>
                   </div>
                 </div>
 
-                <div className="text-[11.5px] text-[#5C6670] leading-relaxed">
-                  Two-sided wing reference friction drag <span className="font-mono text-[#161A1D]">CD,f = 2·Cf̄_turb = {flatPlateEval.turbulentWingCdf.toFixed(5)}</span>. Switch the chart view to inspect why local shear decays along <span className="font-mono text-[#161A1D]">x/c</span>.
+                <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C6670]">
+                  <span>
+                    Two-sided friction drag <span className="font-mono text-[#161A1D]">CD,f = {flatPlateEval.turbulentWingCdf.toFixed(5)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleJumpToModuleSources}
+                    className="font-semibold text-[#1769AA] hover:underline whitespace-nowrap cursor-pointer"
+                  >
+                    Blasius &amp; D2Q9 papers →
+                  </button>
                 </div>
               </div>
 
-              <div className="lg:col-span-7 p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-2.5">
+              <div className="lg:col-span-7 p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-[#161A1D]">
                     {cfChartMode === 'reynolds'
-                      ? 'Plate-Averaged Skin Friction Cf̄ vs. Reynolds Number'
-                      : `Local Skin Friction Cf(x/c) Along Chord (Re = ${selectedRe.toExponential(2)})`}
+                      ? 'Mean Skin Friction Cf̄ vs. Reynolds Number'
+                      : `Local Skin Friction Cf(x/c) Along Plate (Re = ${selectedRe.toExponential(2)})`}
                   </h3>
-                  <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] text-[11px] font-semibold">
+                  <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] text-xs font-semibold">
                     <button
                       type="button"
                       onClick={() => setCfChartMode('reynolds')}
-                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                         cfChartMode === 'reynolds'
                           ? 'bg-[#1769AA] text-white'
                           : 'text-[#5C6670] hover:text-[#161A1D]'
@@ -2067,7 +2207,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                     <button
                       type="button"
                       onClick={() => setCfChartMode('chordwise')}
-                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                         cfChartMode === 'chordwise'
                           ? 'bg-[#1769AA] text-white'
                           : 'text-[#5C6670] hover:text-[#161A1D]'
@@ -2077,31 +2217,41 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                     </button>
                   </div>
                 </div>
-                <D3LearningChart spec={cfChartSpec} ariaLabel="Plate-Averaged Skin Friction Chart" />
+                <D3LearningChart spec={cfChartSpec} ariaLabel="Skin Friction Chart" />
               </div>
             </div>
 
-            {/* Concept Verification Check */}
-            <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                <div className="flex items-center gap-2">
+            {/* Clean Hairline Knowledge Check (Zero nested card clutter) */}
+            <div className="p-5 sm:p-6 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+                <div className="flex items-center gap-2.5">
                   <GraduationCap weight="duotone" className="w-5 h-5 text-[#1769AA]" />
-                  <h3 className="text-base font-bold text-[#161A1D]">
-                    Engineering Verification Check ({correctCount} / {QUIZ_QUESTIONS.length} Verified)
-                  </h3>
+                  <div>
+                    <h3 className="text-base font-bold text-[#161A1D]">
+                      Aerodynamics Knowledge Check
+                    </h3>
+                    <p className="text-xs text-[#5C6670]">
+                      Test your intuition on atmosphere scaling, compressibility, lifting-line, and boundary layers.
+                    </p>
+                  </div>
                 </div>
-                {answeredCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setQuizAnswers({})}
-                    className="text-xs font-semibold text-[#1769AA] hover:underline cursor-pointer"
-                  >
-                    Reset Answers
-                  </button>
-                )}
+                <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
+                  <span className="font-semibold text-[#161A1D]">
+                    {correctCount} / {QUIZ_QUESTIONS.length} Correct
+                  </span>
+                  {answeredCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setQuizAnswers({})}
+                      className="font-sans font-semibold text-[#1769AA] hover:underline cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4">
+              <div className="divide-y divide-[var(--border)]">
                 {QUIZ_QUESTIONS.map((q, idx) => {
                   const chosen = quizAnswers[q.id];
                   const isAnswered = chosen !== undefined;
@@ -2110,15 +2260,15 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                   return (
                     <div
                       key={q.id}
-                      className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--border)] flex flex-col gap-2.5"
+                      className="py-5 first:pt-0 last:pb-0 flex flex-col gap-3"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-semibold text-[#1769AA]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-mono text-[#5C6670]">
                           Question {idx + 1} · {q.topic}
                         </span>
                         {isAnswered && (
                           <span
-                            className={`text-xs font-semibold flex items-center gap-1 ${
+                            className={`text-xs font-semibold flex items-center gap-1.5 ${
                               isCorrect ? 'text-emerald-700' : 'text-red-700'
                             }`}
                           >
@@ -2130,28 +2280,30 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                             ) : (
                               <>
                                 <XCircle weight="fill" className="w-4 h-4" />
-                                <span>Review Derivation</span>
+                                <span>Review Explanation</span>
                               </>
                             )}
                           </span>
                         )}
                       </div>
 
-                      <p className="text-sm font-semibold text-[#161A1D]">{q.prompt}</p>
+                      <p className="text-sm font-semibold text-[#161A1D] leading-snug max-w-4xl">
+                        {q.prompt}
+                      </p>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {q.options.map((opt, optIdx) => {
                           const selected = chosen === optIdx;
                           const rightOpt = optIdx === q.correctIndex;
                           let cls =
-                            'bg-[var(--surface)] border-[var(--border)] text-[#161A1D] hover:border-[#1769AA]';
+                            'bg-[var(--bg)] border-[var(--border)] text-[#161A1D] hover:border-[#1769AA] hover:bg-[var(--surface)]';
                           if (isAnswered) {
                             if (rightOpt) {
                               cls = 'bg-emerald-50 border-emerald-400 text-emerald-950 font-semibold';
                             } else if (selected) {
                               cls = 'bg-red-50 border-red-400 text-red-950';
                             } else {
-                              cls = 'bg-[var(--surface)] border-[var(--border)] text-[#5C6670]';
+                              cls = 'bg-[var(--bg)] border-[var(--border)] text-[#5C6670] opacity-75';
                             }
                           }
                           return (
@@ -2159,7 +2311,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                               key={opt}
                               type="button"
                               onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
-                              className={`p-2.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${cls}`}
+                              className={`p-3 rounded-lg border text-left text-xs transition-colors cursor-pointer leading-relaxed ${cls}`}
                             >
                               {opt}
                             </button>
@@ -2168,10 +2320,10 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                       </div>
 
                       {isAnswered && (
-                        <div className="text-xs text-[#5C6670] bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2.5 leading-relaxed">
-                          <strong className="text-[#161A1D]">Derivation: </strong>
+                        <p className="text-xs text-[#5C6670] leading-relaxed pt-1 max-w-4xl">
+                          <strong className="text-[#161A1D]">Explanation: </strong>
                           {q.explanation}
-                        </div>
+                        </p>
                       )}
                     </div>
                   );
@@ -2181,22 +2333,22 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
           </section>
         )}
 
-        {/* PRIMARY REFERENCE ARTICLES & LITERATURE */}
+        {/* 4. FOUNDATIONAL RESEARCH & EQUATIONS */}
         <section
           ref={referencesSectionRef}
           aria-labelledby="references-heading"
-          className="pt-6 border-t border-[var(--border)] flex flex-col gap-4"
+          className="pt-7 border-t border-[var(--border)] flex flex-col gap-5 scroll-mt-16"
         >
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <div className="text-xs font-mono text-[#5C6670] mb-1">
-                Primary Literature · Calculation Foundations · Verification Datasets
+                Foundational Papers · Wind-Tunnel Data · Core Equations
               </div>
-              <h2 id="references-heading" className="text-lg sm:text-xl font-bold text-[#161A1D]">
-                Reference Articles Behind AeroMatrix Calculations
+              <h2 id="references-heading" className="text-xl sm:text-2xl font-bold text-[#161A1D] tracking-tight">
+                Reference Articles &amp; Further Reading
               </h2>
-              <p className="text-xs sm:text-sm text-[#5C6670] mt-1 max-w-3xl">
-                Every solver formula, correction factor, and wind-tunnel benchmark in AeroMatrix traces back to these foundational aerospace reports and papers. Filter by topic to inspect the exact equation and code module.
+              <p className="text-xs sm:text-sm text-[#5C6670] mt-1.5 max-w-2xl leading-relaxed">
+                Explore the original NACA reports, boundary-layer papers, and aerodynamic studies behind every graph and calculation above.
               </p>
             </div>
 
@@ -2204,10 +2356,10 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
               {(
                 [
                   { id: 'all', label: `All (${REFERENCE_ARTICLES.length})` },
-                  { id: 'atmosphere', label: 'Atmosphere & Mach' },
+                  { id: 'atmosphere', label: 'Atmosphere' },
                   { id: 'cp-stall', label: 'Airfoils & Stall' },
-                  { id: 'lifting-line', label: 'Finite Wing' },
-                  { id: 'boundary-cfd', label: 'Boundary Layer & LBM' },
+                  { id: 'lifting-line', label: 'Finite Wings' },
+                  { id: 'boundary-cfd', label: 'Boundary Layer' },
                 ] as const
               ).map((item) => {
                 const active = refFilter === item.id;
@@ -2216,7 +2368,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                     key={item.id}
                     type="button"
                     onClick={() => setRefFilter(item.id)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#1769AA] text-white'
                         : 'text-[#5C6670] hover:text-[#161A1D] hover:bg-[var(--bg)]'
@@ -2233,10 +2385,10 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
             {filteredReferences.map((ref, idx) => (
               <article
                 key={ref.id}
-                className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col justify-between gap-3"
+                className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-col justify-between gap-3.5"
               >
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#5C6670]">
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#5C6670]">
                     <span>
                       {String(idx + 1).padStart(2, '0')}. {ref.topicLabel} · {ref.year}
                     </span>
@@ -2244,40 +2396,36 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
                       href={ref.sourceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-[#1769AA] hover:underline whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 font-sans font-semibold text-[#1769AA] hover:underline whitespace-nowrap shrink-0"
                     >
                       <span>{ref.sourceLabel}</span>
                       <ArrowSquareOut weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
                     </a>
                   </div>
 
-                  <h3 className="text-sm sm:text-base font-bold text-[#161A1D] leading-snug">
+                  <h3 className="text-base font-bold text-[#161A1D] leading-snug">
                     {ref.title}
                   </h3>
 
                   <div className="text-xs text-[#5C6670]">
-                    <span className="font-medium text-[#161A1D]">{ref.authors}</span>
+                    <span className="font-semibold text-[#161A1D]">{ref.authors}</span>
                     <span aria-hidden="true"> · </span>
                     <span>{ref.publication}</span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] font-mono text-[11px] text-[#1769AA] overflow-x-auto">
+                  <div className="py-2 px-3 rounded-lg bg-[var(--bg)] font-mono text-[11px] text-[#1769AA] overflow-x-auto">
                     {ref.equation}
                   </div>
 
                   <p className="text-xs text-[#5C6670] leading-relaxed">
-                    <strong className="text-[#161A1D]">In AeroMatrix: </strong>
-                    {ref.howUsedInAeroMatrix}
+                    <strong className="text-[#161A1D]">Role in Flight Physics: </strong>
+                    {ref.application}
                   </p>
 
                   <p className="text-xs text-[#5C6670] leading-relaxed">
-                    <strong className="text-[#161A1D]">Physical Intuition: </strong>
+                    <strong className="text-[#161A1D]">Key Takeaway: </strong>
                     {ref.keyTakeaway}
                   </p>
-                </div>
-
-                <div className="pt-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2 text-[11px] font-mono text-[#5C6670]">
-                  <span className="truncate">{ref.codeModule}</span>
                 </div>
               </article>
             ))}
@@ -2285,8 +2433,9 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
         </section>
       </main>
 
-      <footer className="mt-auto py-3 px-4 sm:px-6 border-t border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1 sm:gap-2 text-[10px] sm:text-[11px] text-[#5C6670] text-center sm:text-left">
-        <span className="font-medium text-[#161A1D]">AeroMatrix Learning &amp; Verification Lab</span>
+      {/* 5. Clean Quiet Footer */}
+      <footer className="mt-auto py-3.5 px-4 sm:px-6 border-t border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1 sm:gap-2 text-[11px] text-[#5C6670] text-center sm:text-left">
+        <span className="font-semibold text-[#161A1D]">AeroMatrix Learning Studio</span>
         <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
           <span className="font-medium text-[#161A1D]">Develop by Shadat Hossen Mahin</span>
           <span className="text-[var(--border)]" aria-hidden="true">·</span>
