@@ -372,7 +372,9 @@ export default function BenchmarkComparison({
           </div>
           <div className="max-h-36 overflow-y-auto custom-scrollbar rounded-lg border border-[var(--border)] divide-y divide-[var(--border)] bg-white">
             {benchmarks.slice(0, 8).map((b, idx) => {
-              const canDelete = Boolean(user && b.recorderUid === user.uid);
+              const canDelete = Boolean(
+                user && !user.uid.startsWith("local:") && b.recorderUid && b.recorderUid === user.uid
+              );
               return (
                 <div
                   key={b.id}

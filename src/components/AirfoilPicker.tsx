@@ -331,7 +331,9 @@ export default function AirfoilPicker({
           ) : (
             filteredShared.map((item) => {
               const active = choice === `cloud:${item.id}`;
-              const canDelete = Boolean(user && item.uploaderUid === user.uid);
+              const canDelete = Boolean(
+                user && !user.uid.startsWith("local:") && item.uploaderUid && item.uploaderUid === user.uid
+              );
               return (
                 <div
                   key={item.id}

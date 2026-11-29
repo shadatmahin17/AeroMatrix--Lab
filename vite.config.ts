@@ -52,8 +52,6 @@ export default defineConfig(() => {
         'react-router-dom',
         'lucide-react',
         '@phosphor-icons/react',
-        'plotly.js-basic-dist-min',
-        'echarts',
         'three',
         '@supabase/supabase-js',
       ],

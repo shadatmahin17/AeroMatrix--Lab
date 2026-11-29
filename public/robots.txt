@@ -25,4 +25,4 @@ Allow: /
 User-agent: Applebot
 Allow: /
 
-Sitemap: https://aerolab.shadatmahin.site/sitemap.xml
+Sitemap: https://aeromatrix.shadatmahin.site/sitemap.xml

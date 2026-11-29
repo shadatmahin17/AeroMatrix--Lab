@@ -19,7 +19,7 @@
 
 AeroLab separates UI presentation, state, simulation orchestration, numerical solvers, geometry preprocessing, and persistence into decoupled layers:
 
-- **Workstation UI (`src/components/`, `src/pages/`)**: React 19 + TypeScript interface featuring the 3D Wind Tunnel, 2D Airfoil Lab, Interactive Bézier Shape Editor, D3.js / ECharts / Plotly telemetry analytics, Learning Lab, and Pilot Profile.
+- **Workstation UI (`src/components/`, `src/pages/`)**: React 19 + TypeScript interface featuring the 3D Wind Tunnel, 2D Airfoil Lab, Interactive Bézier Shape Editor, D3.js telemetry analytics, Learning Lab, and Pilot Profile.
 - **State & Orchestration (`src/state/`, `src/simulation/`)**: Zustand domain stores paired with `SimulationManager` (`si-physics`, `fluid-3d`, `lbm-2d`, `neurofoil`), run cancellation, latest-wins scheduling, and deterministic result caching.
 - **Web Workers (`src/workers/`)**: Off-thread execution with Transferable `ArrayBuffer` payloads (and automatic in-process fallback in Node/Vitest) for physics sweeps, 3D SDF/streamline integration, mesh validation, 2D LBM masking/diagnostics, and PDF/JSON/Markdown exports.
 - **Geometry & Flow Pipeline (`src/geometry/`, `src/engine/`)**: Automatic `.glb` orientation & canonical tunnel normalization, mesh topology validation, dynamic `84 × 48 × 84` SDF surface collision grids, 6-panel Biot–Savart vortex filaments, slender-body fuselage deflection, and adaptive RK2 streamline integration.
@@ -53,7 +53,7 @@ src/
 
 - **Frontend & State**: React 19, TypeScript, Tailwind CSS v4, React Router, Zustand, Lucide & Phosphor Icons
 - **3D & CFD**: Three.js (`GLTFLoader`, `MeshoptDecoder`, `OrbitControls`, `RoomEnvironment`), WebGL2 GLSL D2Q9 LBM Solver, Biot–Savart VLM + `84 × 48 × 84` SDF, Web Workers
-- **Charts & Export**: D3.js, Apache ECharts, Plotly (`plotly.js-basic-dist-min`), jsPDF
+- **Charts & Export**: D3.js, jsPDF
 - **Storage & Testing**: IndexedDB, optional Supabase (`@supabase/supabase-js`), Vitest
 
 ---

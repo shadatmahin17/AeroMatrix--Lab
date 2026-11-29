@@ -21,6 +21,7 @@ import {
   uploadSharedGlbModel,
   type SharedGlbModelDoc,
 } from '../lib/airfoilRepository.ts';
+import { sanitizeDownloadFilename } from '../lib/security.ts';
 import { useSupabase } from './SupabaseProvider.tsx';
 import { useToast } from './PopupToast.tsx';
 import {
@@ -181,7 +182,16 @@ export async function parseGlbBuffer(buffer: ArrayBuffer): Promise<{
     throw new Error('Invalid .glb binary header. Please select a valid binary glTF (.glb) file.');
   }
 
-  const loader = new GLTFLoader();
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier((url) => {
+    const trimmed = (url || '').trim();
+    if (trimmed.startsWith('blob:')) return trimmed;
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) return trimmed;
+    // Block external http/https/svg/script resource fetches embedded inside untrusted .glb JSON chunks
+    return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  });
+
+  const loader = new GLTFLoader(manager);
   loader.setMeshoptDecoder(MeshoptDecoder);
 
   const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
@@ -908,7 +918,7 @@ export const GlbUploader: React.FC<GlbUploaderProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename;
+    a.download = sanitizeDownloadFilename(filename, 'model.glb');
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1378,7 +1388,7 @@ export const GlbUploader: React.FC<GlbUploaderProps> = ({
                 const isRowLoading = loadingDocId === item.id;
                 const isRowDeleting = deletingDocId === item.id;
                 const canDelete = Boolean(
-                  !item.uploaderUid || (user && item.uploaderUid === user.uid)
+                  user && !user.uid.startsWith('local:') && item.uploaderUid && item.uploaderUid === user.uid
                 );
 
                 return (

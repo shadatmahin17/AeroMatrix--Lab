@@ -63,6 +63,10 @@ export class SupabaseSimulationRepository implements ISimulationRepository {
     await this.localCache.save(run);
     if (!this.client) return;
     try {
+      const {
+        data: { user },
+      } = await this.client.auth.getUser();
+      if (!user) return;
       const compactPayload = {
         id: run.metadata.id,
         project_id: run.metadata.projectId ?? 'default',
@@ -84,17 +88,22 @@ export class SupabaseSimulationRepository implements ISimulationRepository {
   public async getById(id: string): Promise<SimulationRecord | null> {
     if (this.client) {
       try {
-        const { data } = await this.client
-          .from(this.tableName)
-          .select('metadata, summary')
-          .eq('id', id)
-          .maybeSingle();
-        if (data?.metadata) {
-          return {
-            metadata: data.metadata,
-            summary: data.summary ?? { modelName: 'Unknown' },
-            result: null,
-          };
+        const {
+          data: { user },
+        } = await this.client.auth.getUser();
+        if (user) {
+          const { data } = await this.client
+            .from(this.tableName)
+            .select('metadata, summary')
+            .eq('id', id)
+            .maybeSingle();
+          if (data?.metadata) {
+            return {
+              metadata: data.metadata,
+              summary: data.summary ?? { modelName: 'Unknown' },
+              result: null,
+            };
+          }
         }
       } catch {
         // Fallback to IndexedDB
@@ -106,21 +115,26 @@ export class SupabaseSimulationRepository implements ISimulationRepository {
   public async listByProject(projectId?: string): Promise<SimulationRecord[]> {
     if (this.client) {
       try {
-        let query = this.client
-          .from(this.tableName)
-          .select('metadata, summary')
-          .order('created_at', { ascending: false })
-          .limit(50);
-        if (projectId) {
-          query = query.eq('project_id', projectId);
-        }
-        const { data } = await query;
-        if (Array.isArray(data) && data.length > 0) {
-          return data.map((row) => ({
-            metadata: row.metadata,
-            summary: row.summary ?? { modelName: 'Unknown' },
-            result: null,
-          }));
+        const {
+          data: { user },
+        } = await this.client.auth.getUser();
+        if (user) {
+          let query = this.client
+            .from(this.tableName)
+            .select('metadata, summary')
+            .order('created_at', { ascending: false })
+            .limit(50);
+          if (projectId) {
+            query = query.eq('project_id', projectId);
+          }
+          const { data } = await query;
+          if (Array.isArray(data) && data.length > 0) {
+            return data.map((row) => ({
+              metadata: row.metadata,
+              summary: row.summary ?? { modelName: 'Unknown' },
+              result: null,
+            }));
+          }
         }
       } catch {
         // Fallback to IndexedDB

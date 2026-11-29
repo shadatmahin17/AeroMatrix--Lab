@@ -36,6 +36,7 @@ import {
 import { parseDatText } from "../lib/airfoilParser.js";
 import { formatModelClassLabel } from "../lib/calibration.ts";
 import {
+  RESULTS_BUCKET,
   deleteBenchmarkRun,
   deleteSharedAirfoil,
   deleteSharedGlbModel,
@@ -48,6 +49,7 @@ import {
   type SharedGlbModelDoc,
   type UserProfileDoc,
 } from "../lib/airfoilRepository.ts";
+import { sanitizeDownloadFilename, sanitizeTrustedSupabaseStorageUrl } from "../lib/security.ts";
 import { downloadText, toCsv } from "../lib/files.js";
 import type { AppUser, UpdateProfilePayload } from "../components/SupabaseProvider.tsx";
 import { useToast } from "../components/PopupToast.tsx";
@@ -556,12 +558,13 @@ export default function ProfilePage({
     };
 
     let jsonText = JSON.stringify(fallbackSummary, null, 2);
-    if (run.storageUrl) {
+    const trustedRunUrl = sanitizeTrustedSupabaseStorageUrl(run.storageUrl, RESULTS_BUCKET);
+    if (trustedRunUrl) {
       try {
-        const res = await fetch(run.storageUrl);
+        const res = await fetch(trustedRunUrl);
         if (res.ok) {
           const text = await res.text();
-          if (text.trim().startsWith("{")) {
+          if (text.trim().startsWith("{") && text.length <= 2 * 1024 * 1024) {
             jsonText = text;
           }
         }
@@ -645,7 +648,7 @@ export default function ProfilePage({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = item.filename;
+      a.download = sanitizeDownloadFilename(item.filename, "model.glb");
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1943,9 +1946,9 @@ export default function ProfilePage({
         </main>
       )}
 
-      <footer className="mt-auto py-3 px-4 sm:px-6 border-t border-[var(--border)] bg-[var(--surface)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C6670]">
+      <footer className="mt-auto py-3 px-4 sm:px-6 border-t border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1 sm:gap-2 text-[10px] sm:text-[11px] text-[#5C6670] text-center sm:text-left">
         <span className="font-medium text-[#161A1D]">AeroMatrix Workstation</span>
-        <div className="flex items-center gap-2 whitespace-nowrap">
+        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
           <span className="font-medium text-[#161A1D]">Develop by Shadat Hossen Mahin</span>
           <span className="text-[var(--border)]" aria-hidden="true">·</span>
           <span className="font-mono">@2026</span>

@@ -1,5 +1,6 @@
 import { AeroTelemetry, AircraftModelType, SimulationParams } from '../types/aerodynamics';
 import { AIRCRAFT_MODELS, calculateAeroTelemetry } from './airfoilGenerators';
+import { neutralizeCsvCell, sanitizeDownloadFilename } from '../lib/security';
 
 export interface ExportDataPayload {
   telemetry: AeroTelemetry;
@@ -262,7 +263,7 @@ export function downloadTelemetryCSV(payload: ExportDataPayload): string {
     pt.is_stalled ? `STALL (${pt.flow_state})` : pt.flow_state,
   ]);
 
-  const escapeCell = (cell: string) => `"${cell.replace(/"/g, '""')}"`;
+  const escapeCell = (cell: string) => `"${neutralizeCsvCell(cell).replace(/"/g, '""')}"`;
   const formatRows = (rows: string[][]) =>
     rows.map((row) => row.map(escapeCell).join(',')).join('\n');
 
@@ -395,13 +396,15 @@ export function downloadCurveDataCSV(
   yName: string,
   baseName: string
 ): string {
-  const header = `"${xName}","${yName}","Status/Label"`;
-  const rows = points.map(
-    (pt) => `"${pt.x.toFixed(4)}","${pt.y.toFixed(4)}","${pt.label || ''}"`
+  const escapeCurveCell = (cell: string | number) =>
+    `"${neutralizeCsvCell(cell).replace(/"/g, '""')}"`;
+  const header = [escapeCurveCell(xName), escapeCurveCell(yName), '"Status/Label"'].join(',');
+  const rows = points.map((pt) =>
+    [escapeCurveCell(pt.x.toFixed(4)), escapeCurveCell(pt.y.toFixed(4)), escapeCurveCell(pt.label || '')].join(',')
   );
   const csvContent = [header, ...rows].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const fileName = `${baseName}_data.csv`;
+  const fileName = sanitizeDownloadFilename(`${baseName}_data.csv`, 'curve_data.csv');
 
   triggerDownload(blob, fileName);
   return fileName;
@@ -411,7 +414,7 @@ function triggerDownload(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.setAttribute('download', fileName);
+  link.setAttribute('download', sanitizeDownloadFilename(fileName, 'aeromatrix_export.dat'));
   link.style.display = 'none';
   document.body.appendChild(link);
   link.click();

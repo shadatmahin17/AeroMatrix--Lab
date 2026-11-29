@@ -27,6 +27,7 @@ import {
   type SharedGlbModelDoc,
   type UserProfileDoc,
 } from "../lib/airfoilRepository.ts";
+import { sanitizeSafeImageUrl } from "../lib/security.ts";
 
 export interface AppUser {
   uid: string;
@@ -51,12 +52,14 @@ function toAppUser(u: SupabaseAuthUser | null): AppUser | null {
   const displayName = String(
     meta.full_name || meta.name || localDetails.displayName || u.email?.split("@")[0] || "AeroMatrix Pilot"
   );
-  const photoURL = localAvatar
-    ? localAvatar
-    : avatarRemoved
-      ? ""
-      : String(meta.avatar_url || meta.picture || "");
-  const bannerURL = localBanner || String(meta.banner_url || "");
+  const photoURL = sanitizeSafeImageUrl(
+    localAvatar
+      ? localAvatar
+      : avatarRemoved
+        ? ""
+        : String(meta.avatar_url || meta.picture || "")
+  );
+  const bannerURL = sanitizeSafeImageUrl(localBanner || String(meta.banner_url || ""));
   return {
     uid: u.id,
     email: u.email || "",
@@ -94,8 +97,8 @@ function buildLocalPilotUser(): AppUser {
     uid: LOCAL_PILOT_UID,
     email: "local-pilot@aerolab.workstation",
     displayName: details.displayName || "Local Pilot",
-    photoURL: getLocalAvatar(LOCAL_PILOT_UID),
-    bannerURL: getLocalBanner(LOCAL_PILOT_UID),
+    photoURL: sanitizeSafeImageUrl(getLocalAvatar(LOCAL_PILOT_UID)),
+    bannerURL: sanitizeSafeImageUrl(getLocalBanner(LOCAL_PILOT_UID)),
     bio: details.bio || "",
     role: details.role || "Aerodynamics Engineer",
     organization: details.organization || "Local Wind Tunnel",

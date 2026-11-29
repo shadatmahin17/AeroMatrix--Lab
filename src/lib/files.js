@@ -13,11 +13,21 @@ export function downloadText(filename, text, mime = "text/plain") {
   downloadBlob(filename, new Blob([text], { type: mime }));
 }
 
+function sanitizeFilename(rawName, fallback = "download.txt") {
+  const base = String(rawName || "").split(/[\\/]/).pop() || "";
+  const cleaned = base
+    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, "_")
+    .replace(/^\.+/, "")
+    .trim()
+    .slice(0, 120);
+  return !cleaned || cleaned === "." || cleaned === ".." ? fallback : cleaned;
+}
+
 export function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  a.download = sanitizeFilename(filename);
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -26,8 +36,13 @@ export function downloadBlob(filename, blob) {
 
 function csvCell(v) {
   if (v === null || v === undefined) return "";
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const raw = String(v);
+  const isPureNumber = /^\s*[+-]?\d+(\.\d+)?([eE][+-]?\d+)?\s*$/.test(raw);
+  const s =
+    !isPureNumber && (/^[\t\r ]*[=+\-@]/.test(raw) || /^[\t\r]/.test(raw))
+      ? `'${raw}`
+      : raw;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 /** rows: array of objects; columns: optional ordered list of keys */

@@ -8,6 +8,14 @@ import {
   type BoundingBoxDims,
   type ModelClass,
 } from "./calibration.ts";
+import {
+  sanitizeSafeImageUrl,
+  sanitizeStoragePath,
+  sanitizeStorageSegment,
+  sanitizeTrustedSupabaseStorageUrl,
+} from "./security.ts";
+
+export const MAX_GLB_DOWNLOAD_BYTES = 50 * 1024 * 1024; // 50 MB
 
 export interface UserProfileDoc {
   uid: string;
@@ -256,7 +264,7 @@ function mapUserProfile(row: Record<string, unknown>, fallbackUid: string): User
   return {
     uid: String(row.uid || fallbackUid),
     displayName: String(row.display_name || "AeroMatrix Pilot"),
-    photoURL: String(row.photo_url || ""),
+    photoURL: sanitizeSafeImageUrl(row.photo_url),
     totalUploads: Number(row.total_uploads || 0),
     totalRuns: Number(row.total_runs || 0),
     bestLd: Number(row.best_ld || 0),
@@ -269,7 +277,9 @@ function mapUserProfile(row: Record<string, unknown>, fallbackUid: string): User
 function mapAirfoilRow(row: Record<string, unknown>): SharedAirfoilDoc {
   const id = String(row.id || "");
   const uploaderUid = String(row.uploader_uid || "");
-  const storagePath = id ? `${uploaderUid || "community"}/${id}.dat` : "";
+  const safeId = sanitizeStorageSegment(id, "");
+  const safeFolder = uploaderUid ? sanitizeStorageSegment(uploaderUid, "community") : "community";
+  const storagePath = safeId ? `${safeFolder}/${safeId}.dat` : "";
   return {
     id,
     name: String(row.name || "Untitled"),
@@ -291,7 +301,9 @@ function mapAirfoilRow(row: Record<string, unknown>): SharedAirfoilDoc {
 function mapBenchmarkRow(row: Record<string, unknown>): BenchmarkRunDoc {
   const id = String(row.id || "");
   const recorderUid = String(row.recorder_uid || "");
-  const storagePath = id ? `${recorderUid || "community"}/${id}.json` : "";
+  const safeId = sanitizeStorageSegment(id, "");
+  const safeFolder = recorderUid ? sanitizeStorageSegment(recorderUid, "community") : "community";
+  const storagePath = safeId ? `${safeFolder}/${safeId}.json` : "";
   return {
     id,
     airfoilName: String(row.airfoil_name || "Unknown"),
@@ -315,7 +327,11 @@ function mapBenchmarkRow(row: Record<string, unknown>): BenchmarkRunDoc {
 function mapGlbModelRow(row: Record<string, unknown>): SharedGlbModelDoc {
   const id = String(row.id || "");
   const uploaderUid = String(row.uploader_uid || "");
-  const storagePath = String(row.storage_path || (id ? `${uploaderUid || "community"}/${id}.glb` : ""));
+  const safeId = sanitizeStorageSegment(id, "");
+  const safeFolder = uploaderUid ? sanitizeStorageSegment(uploaderUid, "community") : "community";
+  const fallbackStoragePath = safeId ? `${safeFolder}/${safeId}.glb` : "";
+  const sanitizedRowPath = sanitizeStoragePath(row.storage_path);
+  const storagePath = sanitizedRowPath || fallbackStoragePath;
   const calibration = sanitizeCalibration(row.calibration);
   const rawBounds =
     row.bounds && typeof row.bounds === "object"
@@ -326,7 +342,7 @@ function mapGlbModelRow(row: Record<string, unknown>): SharedGlbModelDoc {
     y: Number(rawBounds.y) > 0 ? Number(rawBounds.y) : 0.3,
     z: Number(rawBounds.z) > 0 ? Number(rawBounds.z) : 0.6,
   };
-  const rawUrl = typeof row.storage_url === "string" ? row.storage_url.trim() : "";
+  const trustedRowUrl = sanitizeTrustedSupabaseStorageUrl(row.storage_url, MODELS_BUCKET);
 
   return {
     id,
@@ -343,7 +359,7 @@ function mapGlbModelRow(row: Record<string, unknown>): SharedGlbModelDoc {
     visibility: "public" as const,
     createdAtMs: toMillis(row.created_at),
     storagePath,
-    storageUrl: rawUrl || getBucketPublicUrl(MODELS_BUCKET, storagePath),
+    storageUrl: trustedRowUrl || getBucketPublicUrl(MODELS_BUCKET, storagePath),
   };
 }
 
@@ -559,8 +575,9 @@ export function saveLocalPilotDetails(uid: string, details: Partial<PilotDetails
   }
 }
 
-const SUPPORTED_IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|avif|svg|ico)$/i;
+const SUPPORTED_IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
 const UNSUPPORTED_RAW_EXT_RE = /\.(heic|heif|dng|cr2|nef|arw|rw2|orf)$/i;
+const ALLOWED_RASTER_MIMES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]);
 
 function assertSupportedImageFile(file: File): void {
   const mime = (file.type || "").toLowerCase();
@@ -576,10 +593,14 @@ function assertSupportedImageFile(file: File): void {
     );
   }
 
-  const hasImageMime = mime.startsWith("image/");
+  if (mime === "image/svg+xml" || /\.svg$/i.test(name)) {
+    throw new Error("SVG files are not permitted for profile images. Please use PNG, JPG, or WebP.");
+  }
+
+  const hasImageMime = ALLOWED_RASTER_MIMES.has(mime) || (mime.startsWith("image/") && mime !== "image/svg+xml");
   const hasSupportedExt = SUPPORTED_IMAGE_EXT_RE.test(name);
   if (!hasImageMime && !hasSupportedExt) {
-    throw new Error("Please select an image file (PNG, JPG, WebP, GIF, BMP, or AVIF).");
+    throw new Error("Please select a raster image file (PNG, JPG, WebP, GIF, BMP, or AVIF).");
   }
 
   if (file.size === 0) {
@@ -615,11 +636,16 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 }
 
 function dataUrlToBlob(dataUrl: string, fallbackMime = "image/jpeg"): Blob {
-  const parts = dataUrl.split(",");
+  const safeDataUrl = sanitizeSafeImageUrl(dataUrl);
+  if (!safeDataUrl.startsWith("data:")) {
+    throw new Error("Only safe raster image data URLs are allowed.");
+  }
+  const parts = safeDataUrl.split(",");
   const header = parts[0] || "";
   const base64 = parts[1] || "";
   const mimeMatch = header.match(/data:([^;]+);/);
-  const mime = mimeMatch?.[1] || fallbackMime;
+  const parsedMime = (mimeMatch?.[1] || fallbackMime).toLowerCase();
+  const mime = ALLOWED_RASTER_MIMES.has(parsedMime) ? parsedMime : fallbackMime;
   const bin = atob(base64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i += 1) {
@@ -1143,17 +1169,28 @@ export async function uploadSharedAirfoil(input: {
   };
 }
 
-export async function deleteSharedAirfoil(id: string, uploaderUid?: string): Promise<void> {
+export async function deleteSharedAirfoil(id: string, _uploaderUid?: string): Promise<void> {
   const client = requireSupabase();
-  const { error } = await client.from("airfoils").delete().eq("id", id);
-  if (error) {
-    throw formatSupabaseError(error, "Could not delete uploaded airfoil.");
-  }
   const {
     data: { user },
   } = await client.auth.getUser();
-  const ownerFolder = uploaderUid || user?.id || "community";
-  await removeObjectsFromBucket(AIRFOILS_BUCKET, [`${ownerFolder}/${id}.dat`]);
+  if (!user) {
+    throw new Error("Sign in to delete an uploaded airfoil.");
+  }
+  const safeId = sanitizeStorageSegment(id, "");
+  if (!safeId) {
+    throw new Error("Invalid airfoil identifier.");
+  }
+  const { error } = await client
+    .from("airfoils")
+    .delete()
+    .eq("id", id)
+    .eq("uploader_uid", user.id);
+  if (error) {
+    throw formatSupabaseError(error, "Could not delete uploaded airfoil.");
+  }
+  const ownerFolder = sanitizeStorageSegment(user.id, "community");
+  await removeObjectsFromBucket(AIRFOILS_BUCKET, [`${ownerFolder}/${safeId}.dat`]);
   emitSync("airfoils");
 }
 
@@ -1329,17 +1366,28 @@ export async function publishBenchmarkRun(input: {
   };
 }
 
-export async function deleteBenchmarkRun(id: string, recorderUid?: string): Promise<void> {
+export async function deleteBenchmarkRun(id: string, _recorderUid?: string): Promise<void> {
   const client = requireSupabase();
-  const { error } = await client.from("benchmarks").delete().eq("id", id);
-  if (error) {
-    throw formatSupabaseError(error, "Could not delete benchmark run.");
-  }
   const {
     data: { user },
   } = await client.auth.getUser();
-  const ownerFolder = recorderUid || user?.id || "community";
-  await removeObjectsFromBucket(RESULTS_BUCKET, [`${ownerFolder}/${id}.json`]);
+  if (!user) {
+    throw new Error("Sign in to delete a simulation run.");
+  }
+  const safeId = sanitizeStorageSegment(id, "");
+  if (!safeId) {
+    throw new Error("Invalid benchmark identifier.");
+  }
+  const { error } = await client
+    .from("benchmarks")
+    .delete()
+    .eq("id", id)
+    .eq("recorder_uid", user.id);
+  if (error) {
+    throw formatSupabaseError(error, "Could not delete benchmark run.");
+  }
+  const ownerFolder = sanitizeStorageSegment(user.id, "community");
+  await removeObjectsFromBucket(RESULTS_BUCKET, [`${ownerFolder}/${safeId}.json`]);
   emitSync("benchmarks");
 }
 
@@ -1597,6 +1645,12 @@ export async function updateSharedGlbModelCalibration(
   calibration: AeroCalibration
 ): Promise<void> {
   if (!supabase || !id) return;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error("Sign in to update saved 3D model calibration.");
+  }
   const cleanCalibration = sanitizeCalibration(calibration);
   const { error } = await supabase
     .from("glb_models")
@@ -1606,7 +1660,8 @@ export async function updateSharedGlbModelCalibration(
       up_axis: cleanCalibration.upAxis,
       calibration: cleanCalibration,
     })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("uploader_uid", user.id);
   if (error) {
     throw formatSupabaseError(error, "Could not update 3D model calibration.");
   }
@@ -1616,43 +1671,77 @@ export async function updateSharedGlbModelCalibration(
 export async function downloadSharedGlbBuffer(
   doc: Pick<SharedGlbModelDoc, "storagePath" | "storageUrl">
 ): Promise<ArrayBuffer> {
-  if (supabase && doc.storagePath) {
+  const safePath = sanitizeStoragePath(doc.storagePath);
+  if (supabase && safePath) {
     try {
       const { data, error } = await supabase.storage
         .from(MODELS_BUCKET)
-        .download(doc.storagePath);
+        .download(safePath);
       if (!error && data) {
+        if (data.size > MAX_GLB_DOWNLOAD_BYTES) {
+          throw new Error("3D model exceeds the 50 MB download limit.");
+        }
         return await data.arrayBuffer();
       }
-    } catch {
-      // fall back to public URL fetch
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("50 MB")) {
+        throw err;
+      }
+      // fall back to validated storage URL fetch
     }
   }
-  if (!doc.storageUrl) {
-    throw new Error("3D model file location is unavailable.");
+  const trustedUrl = sanitizeTrustedSupabaseStorageUrl(doc.storageUrl, MODELS_BUCKET);
+  if (!trustedUrl) {
+    throw new Error("3D model file location is unavailable or untrusted.");
   }
-  const res = await fetch(doc.storageUrl);
+  const res = await fetch(trustedUrl);
   if (!res.ok) {
     throw new Error(`Could not fetch 3D model (${res.status}).`);
   }
-  return await res.arrayBuffer();
+  const contentLengthHeader = res.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredBytes = Number(contentLengthHeader);
+    if (Number.isFinite(declaredBytes) && declaredBytes > MAX_GLB_DOWNLOAD_BYTES) {
+      throw new Error("3D model exceeds the 50 MB download limit.");
+    }
+  }
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength > MAX_GLB_DOWNLOAD_BYTES) {
+    throw new Error("3D model exceeds the 50 MB download limit.");
+  }
+  return buf;
 }
 
 export async function deleteSharedGlbModel(
   id: string,
-  uploaderUid?: string,
+  _uploaderUid?: string,
   storagePath?: string
 ): Promise<void> {
   const client = requireSupabase();
-  const { error } = await client.from("glb_models").delete().eq("id", id);
-  if (error) {
-    throw formatSupabaseError(error, "Could not delete 3D model.");
-  }
   const {
     data: { user },
   } = await client.auth.getUser();
-  const ownerFolder = uploaderUid || user?.id || "community";
-  const targetPath = storagePath || `${ownerFolder}/${id}.glb`;
+  if (!user) {
+    throw new Error("Sign in to delete a 3D model.");
+  }
+  const safeId = sanitizeStorageSegment(id, "");
+  if (!safeId) {
+    throw new Error("Invalid 3D model identifier.");
+  }
+  const { error } = await client
+    .from("glb_models")
+    .delete()
+    .eq("id", id)
+    .eq("uploader_uid", user.id);
+  if (error) {
+    throw formatSupabaseError(error, "Could not delete 3D model.");
+  }
+  const ownerFolder = sanitizeStorageSegment(user.id, "community");
+  const candidatePath = sanitizeStoragePath(storagePath);
+  const targetPath =
+    candidatePath && candidatePath.startsWith(`${ownerFolder}/`)
+      ? candidatePath
+      : `${ownerFolder}/${safeId}.glb`;
   await removeObjectsFromBucket(MODELS_BUCKET, [targetPath]);
   emitSync("glb_models");
 }

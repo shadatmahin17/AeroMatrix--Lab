@@ -1,8 +1,8 @@
-const CANONICAL_ORIGIN = 'https://aerolab.shadatmahin.site';
+const CANONICAL_ORIGIN = 'https://aeromatrix.shadatmahin.site';
 
 /**
  * Keeps canonical URL, OpenGraph URL, image URLs, and JSON-LD structured data
- * anchored to the production domain (https://aerolab.shadatmahin.site/) while
+ * anchored to the production domain (https://aeromatrix.shadatmahin.site/) while
  * preserving the active pathname.
  */
 export function syncRuntimeSeoMetadata(): void {

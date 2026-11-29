@@ -1918,7 +1918,7 @@ function UnifiedWorkstation({
       </main>
 
       {/* 3. QUIET WORKSTATION STATUS FOOTER */}
-      <footer className="min-h-7 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-4 border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-between gap-2 text-[11px] text-[#5C6670] z-30 flex-shrink-0 overflow-hidden">
+      <footer className="min-h-7 py-1.5 sm:py-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-4 border-t border-[var(--border)] bg-[var(--surface)] flex flex-wrap sm:flex-nowrap items-center justify-center sm:justify-between gap-x-3 gap-y-0.5 sm:gap-2 text-[10px] sm:text-[11px] text-[#5C6670] z-30 flex-shrink-0">
         <div className="hidden xl:flex items-center gap-2 whitespace-nowrap">
           <div className="flex items-center gap-1 text-[#161A1D] font-semibold">
             <Keyboard weight="duotone" className="w-3.5 h-3.5 text-[#1769AA]" />
@@ -1935,11 +1935,11 @@ function UnifiedWorkstation({
           <span className="font-mono text-[10px] bg-[var(--bg)] border border-[var(--border)] px-1.5 rounded text-[#161A1D]">R</span> Reset
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 font-mono text-[10px] text-[#5C6670] tabular-nums whitespace-nowrap">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-1.5 sm:gap-2 font-mono text-[9.5px] sm:text-[10px] text-[#5C6670] tabular-nums whitespace-nowrap min-w-0">
           {labMode === '3d' ? (
             <>
-              <span className="hidden min-[380px]:inline">ISA Std Atm</span>
-              <span className="hidden min-[380px]:inline text-[var(--border)]" aria-hidden="true">·</span>
+              <span className="hidden sm:inline">ISA Std Atm</span>
+              <span className="hidden sm:inline text-[var(--border)]" aria-hidden="true">·</span>
               <span>FL{params3D.altitude_ft.toLocaleString()}</span>
               <span className="text-[var(--border)]" aria-hidden="true">·</span>
               <span>ρ = {telemetry3D.air_density_kg_m3.toFixed(3)} kg/m³</span>
@@ -1953,7 +1953,7 @@ function UnifiedWorkstation({
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-[#5C6670] text-[10.5px] whitespace-nowrap">
+        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-1.5 sm:gap-2 text-[#5C6670] text-[9.5px] sm:text-[10.5px] min-w-0 text-center sm:text-right">
           <button
             type="button"
             onClick={() => setIsTheoryOpen(true)}
