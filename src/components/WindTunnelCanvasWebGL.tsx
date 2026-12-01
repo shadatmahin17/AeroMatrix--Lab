@@ -562,7 +562,7 @@ export const WindTunnelCanvasWebGL: React.FC<WindTunnelCanvasWebGLProps> = ({
     }
 
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.25;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -723,12 +723,17 @@ export const WindTunnelCanvasWebGL: React.FC<WindTunnelCanvasWebGLProps> = ({
 
     // 13. 60fps Render Loop
     let lastPerf = performance.now();
+    let unsteadyAccum = 0;
     const animate = () => {
       animFrameIdRef.current = requestAnimationFrame(animate);
 
       const now = performance.now();
       const dtReal = Math.min(0.05, Math.max(0.001, (now - lastPerf) * 0.001));
       lastPerf = now;
+
+      if (document.hidden || mount.clientWidth === 0 || mount.clientHeight === 0) {
+        return;
+      }
 
       const curParams = paramsRef.current;
       const curTelemetry = telemetryRef.current;
@@ -791,13 +796,17 @@ export const WindTunnelCanvasWebGL: React.FC<WindTunnelCanvasWebGLProps> = ({
             0.35 + curParams.smoke_density * 0.55
           );
 
-          // In unsteady wake regimes (cylinder von Kármán street, stall, bluff body), advect live streaklines
+          // In unsteady wake regimes (cylinder von Kármán street, stall, bluff body), advect live streaklines at ~30Hz
           if (smokeUnsteadyRef.current && !paused && smokeFilamentsRef.current.length > 0) {
-            const nodeSpacing = Math.max(0.18, 0.24 / (curParams.streamline_resolution ?? 1.0));
-            const dtStep = Math.min(0.045, dtReal * 1.45);
-            for (let f = 0; f < smokeFilamentsRef.current.length; f++) {
-              const fil = smokeFilamentsRef.current[f];
-              const nodes = fil.nodes;
+            unsteadyAccum += dtReal;
+            if (unsteadyAccum >= 0.032) {
+              const stepSpan = Math.min(0.055, unsteadyAccum);
+              unsteadyAccum = 0;
+              const nodeSpacing = Math.max(0.18, 0.24 / (curParams.streamline_resolution ?? 1.0));
+              const dtStep = Math.min(0.05, stepSpan * 1.45);
+              for (let f = 0; f < smokeFilamentsRef.current.length; f++) {
+                const fil = smokeFilamentsRef.current[f];
+                const nodes = fil.nodes;
               for (let j = 0; j < nodes.length; j++) {
                 const nd = nodes[j];
                 FluidDynamics3D.stepParticleRK2(
@@ -840,17 +849,18 @@ export const WindTunnelCanvasWebGL: React.FC<WindTunnelCanvasWebGLProps> = ({
                     nodes.pop();
                   }
                 }
-                while (nodes.length > 10 && nodes[nodes.length - 1].x > frame.xRecycle + 4) {
-                  nodes.pop();
+                  while (nodes.length > 10 && nodes[nodes.length - 1].x > frame.xRecycle + 4) {
+                    nodes.pop();
+                  }
                 }
               }
+              packSmokeFilamentsToMesh(
+                smokeRibbonMeshRef.current,
+                smokeFilamentsRef.current,
+                curParams.viscosity,
+                curParams.smoke_density
+              );
             }
-            packSmokeFilamentsToMesh(
-              smokeRibbonMeshRef.current,
-              smokeFilamentsRef.current,
-              curParams.viscosity,
-              curParams.smoke_density
-            );
           }
         }
       }
@@ -1461,98 +1471,104 @@ export const WindTunnelCanvasWebGL: React.FC<WindTunnelCanvasWebGLProps> = ({
       return;
     }
 
-    const sf = surfaceFieldRef.current;
-    const bvh = bvhColliderRef.current;
-    const cal = activeCalibrationRef.current;
-    const isBluffWake =
-      cal &&
-      ((cal.modelClass === 'bluff_body' && cal.wakeTurbulenceOnset >= 0.25) ||
-        (cal.modelClass === 'car' && cal.wakeTurbulenceOnset >= 0.35));
-    const isUnsteady = telemetry.isStalled || params.modelType === 'cylinder' || Boolean(isBluffWake);
-    smokeUnsteadyRef.current = isUnsteady;
+    const buildAndUploadFilaments = () => {
+      const sf = surfaceFieldRef.current;
+      const bvh = bvhColliderRef.current;
+      const cal = activeCalibrationRef.current;
+      const isBluffWake =
+        cal &&
+        ((cal.modelClass === 'bluff_body' && cal.wakeTurbulenceOnset >= 0.25) ||
+          (cal.modelClass === 'car' && cal.wakeTurbulenceOnset >= 0.35));
+      const isUnsteady = telemetry.isStalled || params.modelType === 'cylinder' || Boolean(isBluffWake);
+      smokeUnsteadyRef.current = isUnsteady;
 
-    const fluidParams: Fluid3DParams = {
-      modelType: params.modelType,
-      aoaDeg: params.angle_of_attack,
-      airspeed_kts: params.airspeed_kts,
-      mach: telemetry.mach,
-      altitude_ft: params.altitude_ft,
-      flapsDeg: params.flaps_deg,
-      viscosity: params.viscosity,
-      isStalled: telemetry.isStalled,
-      cl: telemetry.cl,
-      cd: telemetry.cd,
-      timeSec: simTimeRef.current,
-      streamlineResolution: params.streamline_resolution ?? 1.0,
-      surfaceField: sf,
-      bvhCollider: bvh,
-      calibration: cal,
+      const fluidParams: Fluid3DParams = {
+        modelType: params.modelType,
+        aoaDeg: params.angle_of_attack,
+        airspeed_kts: params.airspeed_kts,
+        mach: telemetry.mach,
+        altitude_ft: params.altitude_ft,
+        flapsDeg: params.flaps_deg,
+        viscosity: params.viscosity,
+        isStalled: telemetry.isStalled,
+        cl: telemetry.cl,
+        cd: telemetry.cd,
+        timeSec: simTimeRef.current,
+        streamlineResolution: params.streamline_resolution ?? 1.0,
+        surfaceField: sf,
+        bvhCollider: bvh,
+        calibration: cal,
+      };
+
+      // Derive active 3D Box3 bounds (fallback to analytical/SDF bounds while async GLB loads)
+      let modelBounds: ModelBoundingBox = FluidDynamics3D.getModelBoundingBox(sf, fluidParams);
+      const activeModelRoot = glbRootRef.current || proceduralMeshRef.current;
+      if (activeModelRoot && aircraftGroupRef.current) {
+        aircraftGroupRef.current.updateMatrixWorld(true);
+        _boxBoundsTmp.setFromObject(activeModelRoot);
+        if (!_boxBoundsTmp.isEmpty()) {
+          _boxBoundsTmp.getCenter(_boxCenterTmp);
+          _boxBoundsTmp.getSize(_boxSizeTmp);
+          modelBounds = {
+            center: { x: _boxCenterTmp.x, y: _boxCenterTmp.y, z: _boxCenterTmp.z },
+            minX: _boxBoundsTmp.min.x,
+            maxX: _boxBoundsTmp.max.x,
+            halfY: Math.max(0.25, _boxSizeTmp.y * 0.5),
+            halfZ: Math.max(0.35, _boxSizeTmp.z * 0.5),
+            lengthX: Math.max(0.8, _boxSizeTmp.x),
+          };
+        }
+      }
+
+      const seeds = FluidDynamics3D.buildUnifiedRakeSeeds(modelBounds, fluidParams, {
+        layerGap: params.layer_gap ?? DEFAULT_LAYER_GAP,
+        rakeSpread: params.rake_spread ?? 1.0,
+        maxFilaments: MAX_FILAMENTS,
+      });
+
+      const resScale = Math.max(0.5, Math.min(2.0, params.streamline_resolution ?? 1.0));
+      const maxSteps = Math.min(MAX_NODES_PER_FILAMENT - 1, Math.round(135 * Math.min(1.18, resScale)));
+      const xWakeEnd = modelBounds.maxX + Math.max(7.5, 1.8 * modelBounds.lengthX);
+      const xSpawn = modelBounds.minX - 1.5 * Math.max(0.8, modelBounds.lengthX);
+      const desiredSpan = Math.max(18.0, xWakeEnd - xSpawn);
+      const stepDs = Math.max(0.14, Math.max(desiredSpan / maxSteps, 0.24 / resScale));
+
+      const filaments: UnsteadyFilamentState[] = [];
+      for (const seed of seeds) {
+        const traced = FluidDynamics3D.traceStreamline(seed, fluidParams, maxSteps, stepDs);
+        if (traced.length < 2) continue;
+
+        const vSeed = FluidDynamics3D.getVelocity(seed, fluidParams);
+        const nodes: FilamentNode[] = [
+          {
+            x: seed.x,
+            y: seed.y,
+            z: seed.z,
+            speed: vSeed.speed,
+            cp: vSeed.pressureCoeffClamped,
+            vorticity: vSeed.vorticity,
+            isSeparated: vSeed.isSeparated,
+          },
+          ...traced.slice(0, MAX_NODES_PER_FILAMENT - 1).map((pt) => ({
+            x: pt.x,
+            y: pt.y,
+            z: pt.z,
+            speed: pt.speed,
+            cp: pt.pressureCoeffClamped,
+            vorticity: pt.vorticity,
+            isSeparated: pt.isSeparated,
+          })),
+        ];
+        filaments.push({ seed, nodes });
+      }
+
+      smokeFilamentsRef.current = filaments;
+      packSmokeFilamentsToMesh(smokeMesh, filaments, params.viscosity, params.smoke_density);
     };
 
-    // Derive active 3D Box3 bounds (fallback to analytical/SDF bounds while async GLB loads)
-    let modelBounds: ModelBoundingBox = FluidDynamics3D.getModelBoundingBox(sf, fluidParams);
-    const activeModelRoot = glbRootRef.current || proceduralMeshRef.current;
-    if (activeModelRoot && aircraftGroupRef.current) {
-      aircraftGroupRef.current.updateMatrixWorld(true);
-      _boxBoundsTmp.setFromObject(activeModelRoot);
-      if (!_boxBoundsTmp.isEmpty()) {
-        _boxBoundsTmp.getCenter(_boxCenterTmp);
-        _boxBoundsTmp.getSize(_boxSizeTmp);
-        modelBounds = {
-          center: { x: _boxCenterTmp.x, y: _boxCenterTmp.y, z: _boxCenterTmp.z },
-          minX: _boxBoundsTmp.min.x,
-          maxX: _boxBoundsTmp.max.x,
-          halfY: Math.max(0.25, _boxSizeTmp.y * 0.5),
-          halfZ: Math.max(0.35, _boxSizeTmp.z * 0.5),
-          lengthX: Math.max(0.8, _boxSizeTmp.x),
-        };
-      }
-    }
-
-    const seeds = FluidDynamics3D.buildUnifiedRakeSeeds(modelBounds, fluidParams, {
-      layerGap: params.layer_gap ?? DEFAULT_LAYER_GAP,
-      rakeSpread: params.rake_spread ?? 1.0,
-      maxFilaments: MAX_FILAMENTS,
-    });
-
-    const resScale = Math.max(0.5, Math.min(2.0, params.streamline_resolution ?? 1.0));
-    const maxSteps = Math.min(MAX_NODES_PER_FILAMENT - 1, Math.round(135 * Math.min(1.18, resScale)));
-    const xWakeEnd = modelBounds.maxX + Math.max(7.5, 1.8 * modelBounds.lengthX);
-    const xSpawn = modelBounds.minX - 1.5 * Math.max(0.8, modelBounds.lengthX);
-    const desiredSpan = Math.max(18.0, xWakeEnd - xSpawn);
-    const stepDs = Math.max(0.14, Math.max(desiredSpan / maxSteps, 0.24 / resScale));
-
-    const filaments: UnsteadyFilamentState[] = [];
-    for (const seed of seeds) {
-      const traced = FluidDynamics3D.traceStreamline(seed, fluidParams, maxSteps, stepDs);
-      if (traced.length < 2) continue;
-
-      const vSeed = FluidDynamics3D.getVelocity(seed, fluidParams);
-      const nodes: FilamentNode[] = [
-        {
-          x: seed.x,
-          y: seed.y,
-          z: seed.z,
-          speed: vSeed.speed,
-          cp: vSeed.pressureCoeffClamped,
-          vorticity: vSeed.vorticity,
-          isSeparated: vSeed.isSeparated,
-        },
-        ...traced.slice(0, MAX_NODES_PER_FILAMENT - 1).map((pt) => ({
-          x: pt.x,
-          y: pt.y,
-          z: pt.z,
-          speed: pt.speed,
-          cp: pt.pressureCoeffClamped,
-          vorticity: pt.vorticity,
-          isSeparated: pt.isSeparated,
-        })),
-      ];
-      filaments.push({ seed, nodes });
-    }
-
-    smokeFilamentsRef.current = filaments;
-    packSmokeFilamentsToMesh(smokeMesh, filaments, params.viscosity, params.smoke_density);
+    const delayMs = smokeFilamentsRef.current.length === 0 ? 0 : 45;
+    const timer = window.setTimeout(buildAndUploadFilaments, delayMs);
+    return () => window.clearTimeout(timer);
   }, [
     params.show_streamlines,
     params.modelType,

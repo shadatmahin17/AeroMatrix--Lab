@@ -219,6 +219,11 @@ interface D3LearningChartSpec {
 function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaLabel: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const probeStateRef = useRef<{
+    x: d3.ScaleLinear<number, number>;
+    innerW: number;
+    formatProbe: (v: number) => string;
+  } | null>(null);
   const [width, setWidth] = useState(640);
   const [probe, setProbe] = useState<string | null>(null);
 
@@ -244,22 +249,7 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
     if (!svgEl) return;
 
     const svg = d3.select(svgEl);
-    svg.selectAll('*').remove();
-
     const height = spec.heightPx;
-    svg
-      .attr('viewBox', `0 0 ${width} ${height}`)
-      .attr('width', width)
-      .attr('height', height);
-
-    svg
-      .append('rect')
-      .attr('x', 0)
-      .attr('y', 0)
-      .attr('width', width)
-      .attr('height', height)
-      .attr('fill', '#FFFFFF');
-
     const hasY2 = Boolean(spec.y2Domain);
     const compact = width < 420;
     const margin = {
@@ -270,26 +260,99 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
     };
     const innerW = Math.max(120, width - margin.left - margin.right);
     const innerH = Math.max(80, height - margin.top - margin.bottom);
+    const clipId = `learn-clip-${ariaLabel.replace(/\W+/g, '-').toLowerCase()}`;
 
-    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+    svg
+      .attr('viewBox', `0 0 ${width} ${height}`)
+      .attr('width', width)
+      .attr('height', height);
+
+    // Initialize persistent SVG skeleton once
+    if (svg.select('g.chart-root').empty()) {
+      svg.selectAll('*').remove();
+      svg.append('rect').attr('class', 'chart-bg').attr('x', 0).attr('y', 0).attr('fill', '#FFFFFF');
+      const defs = svg.append('defs');
+      defs.append('clipPath').attr('id', clipId).append('rect').attr('class', 'clip-rect');
+
+      const root = svg.append('g').attr('class', 'chart-root');
+      root.append('g').attr('class', 'grid-y');
+      root.append('g').attr('class', 'grid-x');
+      root.append('g').attr('class', 'zero-lines');
+      root.append('g').attr('class', 'ref-line-group');
+      root.append('g').attr('class', 'plot-area').attr('clip-path', `url(#${clipId})`);
+      root.append('g').attr('class', 'marker-area').attr('clip-path', `url(#${clipId})`);
+      root.append('g').attr('class', 'x-axis');
+      root.append('text').attr('class', 'x-label').attr('text-anchor', 'middle');
+      root.append('g').attr('class', 'y-axis');
+      root.append('text').attr('class', 'y-label');
+      root.append('g').attr('class', 'y2-axis');
+      root.append('text').attr('class', 'y2-label');
+      root
+        .append('line')
+        .attr('class', 'focus-line')
+        .attr('y1', 0)
+        .attr('stroke', '#1769AA')
+        .attr('stroke-width', 1)
+        .attr('stroke-dasharray', '3 2')
+        .attr('opacity', 0.55)
+        .style('display', 'none')
+        .attr('pointer-events', 'none');
+
+      const overlay = root
+        .append('rect')
+        .attr('class', 'probe-overlay')
+        .attr('fill', 'transparent')
+        .style('cursor', 'crosshair')
+        .style('touch-action', 'pan-y');
+
+      const updateProbeAtEvent = (event: PointerEvent | MouseEvent) => {
+        const state = probeStateRef.current;
+        const node = overlay.node();
+        if (!state || !node) return;
+        const [mx] = d3.pointer(event, node);
+        const clampedX = Math.max(0, Math.min(state.innerW, mx));
+        const xVal = state.x.invert(clampedX);
+        root.select('.focus-line').style('display', null).attr('x1', clampedX).attr('x2', clampedX);
+        setProbe(state.formatProbe(xVal));
+      };
+
+      overlay
+        .on('pointerleave mouseleave', () => {
+          root.select('.focus-line').style('display', 'none');
+          setProbe(null);
+        })
+        .on('pointerdown pointermove mousemove', (event) => {
+          updateProbeAtEvent(event);
+        });
+    }
+
+    svg.select('rect.chart-bg').attr('width', width).attr('height', height);
+    svg.select('defs clipPath').attr('id', clipId);
+    svg.select('defs clipPath rect.clip-rect').attr('width', innerW).attr('height', innerH);
+
+    const g = svg.select<SVGGElement>('g.chart-root').attr('transform', `translate(${margin.left},${margin.top})`);
+    g.select('g.plot-area').attr('clip-path', `url(#${clipId})`);
+    g.select('g.marker-area').attr('clip-path', `url(#${clipId})`);
+    g.select('line.focus-line').attr('y2', innerH);
+    g.select('rect.probe-overlay').attr('width', innerW).attr('height', innerH);
 
     const x = d3.scaleLinear().domain(spec.xDomain).range([0, innerW]);
     const y0 = d3
       .scaleLinear()
       .domain(spec.yDomain)
       .range(spec.yInvert ? [0, innerH] : [innerH, 0]);
-    const y1 = spec.y2Domain
-      ? d3.scaleLinear().domain(spec.y2Domain).range([innerH, 0])
-      : null;
+    const y1 = spec.y2Domain ? d3.scaleLinear().domain(spec.y2Domain).range([innerH, 0]) : null;
 
-    g.append('g')
+    probeStateRef.current = { x, innerW, formatProbe: spec.formatProbe };
+
+    g.select<SVGGElement>('g.grid-y')
       .call(d3.axisLeft(y0).ticks(5).tickSize(-innerW).tickFormat(() => ''))
       .call((sel) => sel.select('.domain').remove())
       .call((sel) =>
         sel.selectAll('line').attr('stroke', '#E2E8F0').attr('stroke-dasharray', '3 3')
       );
 
-    g.append('g')
+    g.select<SVGGElement>('g.grid-x')
       .attr('transform', `translate(0,${innerH})`)
       .call(
         d3
@@ -303,123 +366,135 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
         sel.selectAll('line').attr('stroke', '#E2E8F0').attr('stroke-dasharray', '3 3')
       );
 
+    const zeroLinesData: Array<{ x1: number; x2: number; y1: number; y2: number }> = [];
     if (spec.yDomain[0] <= 0 && spec.yDomain[1] >= 0) {
-      g.append('line')
-        .attr('x1', 0)
-        .attr('x2', innerW)
-        .attr('y1', y0(0))
-        .attr('y2', y0(0))
-        .attr('stroke', '#CBD5E1')
-        .attr('stroke-width', 1);
+      zeroLinesData.push({ x1: 0, x2: innerW, y1: y0(0), y2: y0(0) });
     }
     if (spec.xDomain[0] <= 0 && spec.xDomain[1] >= 0) {
-      g.append('line')
-        .attr('x1', x(0))
-        .attr('x2', x(0))
-        .attr('y1', 0)
-        .attr('y2', innerH)
-        .attr('stroke', '#CBD5E1')
-        .attr('stroke-width', 1);
+      zeroLinesData.push({ x1: x(0), x2: x(0), y1: 0, y2: innerH });
     }
+    g.select('g.zero-lines')
+      .selectAll<SVGLineElement, (typeof zeroLinesData)[number]>('line')
+      .data(zeroLinesData)
+      .join('line')
+      .attr('x1', (d) => d.x1)
+      .attr('x2', (d) => d.x2)
+      .attr('y1', (d) => d.y1)
+      .attr('y2', (d) => d.y2)
+      .attr('stroke', '#CBD5E1')
+      .attr('stroke-width', 1);
 
-    if (spec.verticalRefLine) {
-      const rx = x(spec.verticalRefLine.x);
-      g.append('line')
-        .attr('x1', rx)
-        .attr('x2', rx)
-        .attr('y1', 0)
-        .attr('y2', innerH)
-        .attr('stroke', '#64748B')
-        .attr('stroke-width', 1.2)
-        .attr('stroke-dasharray', '4 3');
-      g.append('text')
-        .attr('x', Math.min(innerW - 86, rx + 6))
-        .attr('y', 12)
-        .style('font-family', D3_MONO_FONT)
-        .style('font-size', compact ? '8.5px' : '9.5px')
-        .attr('fill', '#475569')
-        .text(spec.verticalRefLine.label);
-    }
+    const refData = spec.verticalRefLine ? [spec.verticalRefLine] : [];
+    g.select('g.ref-line-group')
+      .selectAll<SVGLineElement, NonNullable<D3LearningChartSpec['verticalRefLine']>>('line')
+      .data(refData)
+      .join('line')
+      .attr('x1', (d) => x(d.x))
+      .attr('x2', (d) => x(d.x))
+      .attr('y1', 0)
+      .attr('y2', innerH)
+      .attr('stroke', '#64748B')
+      .attr('stroke-width', 1.2)
+      .attr('stroke-dasharray', '4 3');
 
-    const defs = svg.append('defs');
-    const clipId = `learn-clip-${ariaLabel.replace(/\W+/g, '-').toLowerCase()}`;
-    defs
-      .append('clipPath')
-      .attr('id', clipId)
-      .append('rect')
-      .attr('width', innerW)
-      .attr('height', innerH);
-    const plotArea = g.append('g').attr('clip-path', `url(#${clipId})`);
+    g.select('g.ref-line-group')
+      .selectAll<SVGTextElement, NonNullable<D3LearningChartSpec['verticalRefLine']>>('text')
+      .data(refData)
+      .join('text')
+      .attr('x', (d) => Math.min(innerW - 86, x(d.x) + 6))
+      .attr('y', 12)
+      .style('font-family', D3_MONO_FONT)
+      .style('font-size', compact ? '8.5px' : '9.5px')
+      .attr('fill', '#475569')
+      .text((d) => d.label);
 
+    const plotArea = g.select<SVGGElement>('g.plot-area');
     const diamondGen = d3.symbol().type(d3.symbolDiamond).size(26);
 
+    plotArea
+      .selectAll<SVGPathElement, D3LineSeries>('path.series-line')
+      .data(spec.series, (d) => d.name)
+      .join('path')
+      .attr('class', 'series-line')
+      .attr('fill', 'none')
+      .attr('stroke', (s) => s.color)
+      .attr('stroke-width', (s) => s.width ?? 2.2)
+      .attr('stroke-dasharray', (s) =>
+        s.dashed === 'dashed' ? '5 3' : s.dashed === 'dotted' ? '2 3' : 'none'
+      )
+      .attr('d', (s) => {
+        const yScale = s.yAxisIndex === 1 && y1 ? y1 : y0;
+        const lineGen = d3
+          .line<[number, number]>()
+          .x((d) => x(d[0]))
+          .y((d) => yScale(d[1]));
+        if (s.smooth) lineGen.curve(d3.curveMonotoneX);
+        return lineGen(s.data) ?? '';
+      });
+
+    const circleDots: Array<{ x: number; y: number; color: string; yAxisIndex?: 0 | 1 }> = [];
+    const diamondDots: Array<{ x: number; y: number; color: string; yAxisIndex?: 0 | 1 }> = [];
     for (const s of spec.series) {
-      const yScale = s.yAxisIndex === 1 && y1 ? y1 : y0;
-      const lineGen = d3
-        .line<[number, number]>()
-        .x((d) => x(d[0]))
-        .y((d) => yScale(d[1]));
-      if (s.smooth) {
-        lineGen.curve(d3.curveMonotoneX);
-      }
-      plotArea
-        .append('path')
-        .datum(s.data)
-        .attr('d', lineGen)
-        .attr('fill', 'none')
-        .attr('stroke', s.color)
-        .attr('stroke-width', s.width ?? 2.2)
-        .attr(
-          'stroke-dasharray',
-          s.dashed === 'dashed' ? '5 3' : s.dashed === 'dotted' ? '2 3' : 'none'
-        );
-
       if (s.showDots === 'circle') {
-        plotArea
-          .selectAll(null)
-          .data(s.data)
-          .join('circle')
-          .attr('cx', (d) => x(d[0]))
-          .attr('cy', (d) => yScale(d[1]))
-          .attr('r', 2.8)
-          .attr('fill', s.color);
+        for (const pt of s.data) {
+          circleDots.push({ x: pt[0], y: pt[1], color: s.color, yAxisIndex: s.yAxisIndex });
+        }
       } else if (s.showDots === 'diamond') {
-        plotArea
-          .selectAll(null)
-          .data(s.data)
-          .join('path')
-          .attr('d', diamondGen)
-          .attr('transform', (d) => `translate(${x(d[0])},${yScale(d[1])})`)
-          .attr('fill', s.color);
+        for (const pt of s.data) {
+          diamondDots.push({ x: pt[0], y: pt[1], color: s.color, yAxisIndex: s.yAxisIndex });
+        }
       }
     }
 
-    if (spec.markers) {
-      for (const m of spec.markers) {
-        const yScale = m.yAxisIndex === 1 && y1 ? y1 : y0;
-        plotArea
-          .append('circle')
-          .attr('cx', x(m.x))
-          .attr('cy', yScale(m.y))
-          .attr('r', (m.radius ?? 5) + 4)
-          .attr('fill', m.color)
-          .attr('opacity', 0.16);
-        plotArea
-          .append('circle')
-          .attr('cx', x(m.x))
-          .attr('cy', yScale(m.y))
-          .attr('r', m.radius ?? 5)
-          .attr('fill', m.color)
-          .attr('stroke', '#FFFFFF')
-          .attr('stroke-width', 2);
-      }
-    }
+    plotArea
+      .selectAll<SVGCircleElement, (typeof circleDots)[number]>('circle.series-dot')
+      .data(circleDots)
+      .join('circle')
+      .attr('class', 'series-dot')
+      .attr('cx', (d) => x(d.x))
+      .attr('cy', (d) => (d.yAxisIndex === 1 && y1 ? y1 : y0)(d.y))
+      .attr('r', 2.8)
+      .attr('fill', (d) => d.color);
+
+    plotArea
+      .selectAll<SVGPathElement, (typeof diamondDots)[number]>('path.series-diamond')
+      .data(diamondDots)
+      .join('path')
+      .attr('class', 'series-diamond')
+      .attr('d', diamondGen)
+      .attr('transform', (d) => `translate(${x(d.x)},${(d.yAxisIndex === 1 && y1 ? y1 : y0)(d.y)})`)
+      .attr('fill', (d) => d.color);
+
+    const markers = spec.markers ?? [];
+    const markerArea = g.select<SVGGElement>('g.marker-area');
+    markerArea
+      .selectAll<SVGCircleElement, D3ScatterMarker>('circle.marker-halo')
+      .data(markers, (m) => m.name)
+      .join('circle')
+      .attr('class', 'marker-halo')
+      .attr('cx', (m) => x(m.x))
+      .attr('cy', (m) => (m.yAxisIndex === 1 && y1 ? y1 : y0)(m.y))
+      .attr('r', (m) => (m.radius ?? 5) + 4)
+      .attr('fill', (m) => m.color)
+      .attr('opacity', 0.16);
+
+    markerArea
+      .selectAll<SVGCircleElement, D3ScatterMarker>('circle.marker-dot')
+      .data(markers, (m) => m.name)
+      .join('circle')
+      .attr('class', 'marker-dot')
+      .attr('cx', (m) => x(m.x))
+      .attr('cy', (m) => (m.yAxisIndex === 1 && y1 ? y1 : y0)(m.y))
+      .attr('r', (m) => m.radius ?? 5)
+      .attr('fill', (m) => m.color)
+      .attr('stroke', '#FFFFFF')
+      .attr('stroke-width', 2);
 
     const xAxis = d3.axisBottom(x).ticks(compact ? 4 : (spec.xTicks ?? 5));
     if (spec.xFormat) {
       xAxis.tickFormat((v) => spec.xFormat!(Number(v)));
     }
-    g.append('g')
+    g.select<SVGGElement>('g.x-axis')
       .attr('transform', `translate(0,${innerH})`)
       .call(xAxis)
       .call((sel) => sel.select('.domain').attr('stroke', '#CBD5E1'))
@@ -432,16 +507,15 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
           .attr('fill', '#5C6670')
       );
 
-    g.append('text')
+    g.select('text.x-label')
       .attr('x', innerW / 2)
       .attr('y', innerH + 29)
-      .attr('text-anchor', 'middle')
       .style('font-family', D3_MONO_FONT)
       .style('font-size', compact ? '9.5px' : '10.5px')
       .attr('fill', '#5C6670')
       .text(spec.xLabel);
 
-    g.append('g')
+    g.select<SVGGElement>('g.y-axis')
       .call(d3.axisLeft(y0).ticks(5))
       .call((sel) => sel.select('.domain').attr('stroke', '#CBD5E1'))
       .call((sel) => sel.selectAll('line').attr('stroke', '#CBD5E1'))
@@ -453,7 +527,7 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
           .attr('fill', '#5C6670')
       );
 
-    g.append('text')
+    g.select('text.y-label')
       .attr('x', -margin.left + 6)
       .attr('y', -9)
       .style('font-family', D3_MONO_FONT)
@@ -462,7 +536,8 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
       .text(spec.yLabel);
 
     if (y1 && spec.y2Label) {
-      g.append('g')
+      g.select<SVGGElement>('g.y2-axis')
+        .style('display', null)
         .attr('transform', `translate(${innerW},0)`)
         .call(d3.axisRight(y1).ticks(5))
         .call((sel) => sel.select('.domain').attr('stroke', '#CBD5E1'))
@@ -475,50 +550,18 @@ function D3LearningChart({ spec, ariaLabel }: { spec: D3LearningChartSpec; ariaL
             .attr('fill', spec.y2LabelColor ?? '#D97706')
         );
 
-      g.append('text')
+      g.select('text.y2-label')
+        .style('display', null)
         .attr('x', innerW + 4)
         .attr('y', -9)
         .style('font-family', D3_MONO_FONT)
         .style('font-size', compact ? '9px' : '10px')
         .attr('fill', spec.y2LabelColor ?? '#D97706')
         .text(spec.y2Label);
+    } else {
+      g.select('g.y2-axis').style('display', 'none');
+      g.select('text.y2-label').style('display', 'none');
     }
-
-    const focusLine = g
-      .append('line')
-      .attr('y1', 0)
-      .attr('y2', innerH)
-      .attr('stroke', '#1769AA')
-      .attr('stroke-width', 1)
-      .attr('stroke-dasharray', '3 2')
-      .attr('opacity', 0.55)
-      .style('display', 'none')
-      .attr('pointer-events', 'none');
-
-    const updateProbeAtEvent = (event: PointerEvent | MouseEvent) => {
-      const node = overlay.node();
-      if (!node) return;
-      const [mx] = d3.pointer(event, node);
-      const clampedX = Math.max(0, Math.min(innerW, mx));
-      const xVal = x.invert(clampedX);
-      focusLine.style('display', null).attr('x1', clampedX).attr('x2', clampedX);
-      setProbe(spec.formatProbe(xVal));
-    };
-
-    const overlay = g
-      .append('rect')
-      .attr('width', innerW)
-      .attr('height', innerH)
-      .attr('fill', 'transparent')
-      .style('cursor', 'crosshair')
-      .style('touch-action', 'pan-y')
-      .on('pointerleave mouseleave', () => {
-        focusLine.style('display', 'none');
-        setProbe(null);
-      })
-      .on('pointerdown pointermove mousemove', (event) => {
-        updateProbeAtEvent(event);
-      });
   }, [width, spec, ariaLabel]);
 
   return (
@@ -1256,7 +1299,7 @@ export default function LearningLabPage({ onApplyToWorkstation }: LearningLabPag
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col font-sans">
       {/* 1. Clean 3-Zone Top Bar */}
-      <header className="h-14 px-4 sm:px-6 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm flex items-center justify-between gap-4 sm:gap-8 sticky top-0 z-30">
+      <header className="h-14 px-4 sm:px-6 border-b border-[var(--border)] bg-[var(--surface)] flex items-center justify-between gap-4 sm:gap-8 sticky top-0 z-30">
         <Link
           to="/"
           className="text-base sm:text-lg font-bold tracking-tight text-[#161A1D] whitespace-nowrap shrink-0 flex items-center gap-2.5"

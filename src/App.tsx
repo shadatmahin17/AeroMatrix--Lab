@@ -803,42 +803,45 @@ function UnifiedWorkstation({
 
     let active = true;
     const geometryHash = customGlbAsset?.geometryMetadata?.geometryHash ?? `preset:${params3D.modelType}`;
-    void simulationManager
-      .execute<
-        {
-          modelType: SimulationParams['modelType'];
-          angleOfAttackDeg: number;
-          airspeedKts: number;
-          altitudeFt: number;
-          flapsDeg: number;
-          includePolarSweep: boolean;
-        },
-        SiPhysicsOutput
-      >(
-        'si-physics',
-        {
-          modelType: params3D.modelType,
-          angleOfAttackDeg: params3D.angle_of_attack,
-          airspeedKts: params3D.airspeed_kts,
-          altitudeFt: params3D.altitude_ft,
-          flapsDeg: params3D.flaps_deg,
-          includePolarSweep: true,
-        },
-        {
-          geometryHash,
-          supersedePreviousForEngine: true,
-          modelName: currentModel3D?.name ?? params3D.modelType,
-        }
-      )
-      .then((res) => {
-        if (active) {
-          useResultsStore.getState().setTelemetry3D(res.result.telemetry, res.result.polarSweep);
-        }
-      })
-      .catch(() => {});
+    const timer = window.setTimeout(() => {
+      void simulationManager
+        .execute<
+          {
+            modelType: SimulationParams['modelType'];
+            angleOfAttackDeg: number;
+            airspeedKts: number;
+            altitudeFt: number;
+            flapsDeg: number;
+            includePolarSweep: boolean;
+          },
+          SiPhysicsOutput
+        >(
+          'si-physics',
+          {
+            modelType: params3D.modelType,
+            angleOfAttackDeg: params3D.angle_of_attack,
+            airspeedKts: params3D.airspeed_kts,
+            altitudeFt: params3D.altitude_ft,
+            flapsDeg: params3D.flaps_deg,
+            includePolarSweep: true,
+          },
+          {
+            geometryHash,
+            supersedePreviousForEngine: true,
+            modelName: currentModel3D?.name ?? params3D.modelType,
+          }
+        )
+        .then((res) => {
+          if (active) {
+            useResultsStore.getState().setTelemetry3D(res.result.telemetry, res.result.polarSweep);
+          }
+        })
+        .catch(() => {});
+    }, 110);
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [
     labMode,
@@ -861,40 +864,43 @@ function UnifiedWorkstation({
   useEffect(() => {
     if (labMode !== '2d') return;
     let active = true;
-    void simulationManager
-      .execute<
-        {
-          airfoilName: string;
-          coords: Coord2D[];
-          alphaDeg: number;
-          u0: number;
-          observedCl?: number | null;
-          observedCd?: number | null;
-          observedSeparationPct?: number;
-        },
-        LbmDiagnosticsReport
-      >(
-        'lbm-2d',
-        {
-          airfoilName: airfoil.name,
-          coords: activeCoords,
-          alphaDeg: alpha2D,
-          u0: u0Scaled / 1000,
-          observedCl: stats2D.cl,
-          observedCd: stats2D.cd,
-          observedSeparationPct: stats2D.separationPct,
-        },
-        { supersedePreviousForEngine: true }
-      )
-      .then((res) => {
-        if (active) {
-          useResultsStore.getState().setLbmDiagnostics2D(res.result);
-        }
-      })
-      .catch(() => {});
+    const timer = window.setTimeout(() => {
+      void simulationManager
+        .execute<
+          {
+            airfoilName: string;
+            coords: Coord2D[];
+            alphaDeg: number;
+            u0: number;
+            observedCl?: number | null;
+            observedCd?: number | null;
+            observedSeparationPct?: number;
+          },
+          LbmDiagnosticsReport
+        >(
+          'lbm-2d',
+          {
+            airfoilName: airfoil.name,
+            coords: activeCoords,
+            alphaDeg: alpha2D,
+            u0: u0Scaled / 1000,
+            observedCl: stats2D.cl,
+            observedCd: stats2D.cd,
+            observedSeparationPct: stats2D.separationPct,
+          },
+          { supersedePreviousForEngine: true }
+        )
+        .then((res) => {
+          if (active) {
+            useResultsStore.getState().setLbmDiagnostics2D(res.result);
+          }
+        })
+        .catch(() => {});
+    }, 240);
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [labMode, airfoil.name, activeCoords, alpha2D, u0Scaled, stats2D.cl, stats2D.cd, stats2D.separationPct]);
 
@@ -968,7 +974,7 @@ function UnifiedWorkstation({
       </h1>
 
       {/* 1. UNIFIED RESPONSIVE WORKSTATION HEADER */}
-      <header className="border-b border-[var(--border)] bg-[var(--nav-bg)] backdrop-blur-md z-30 flex-shrink-0">
+      <header className="border-b border-[var(--border)] bg-[var(--surface)] z-30 flex-shrink-0">
         {/* Row 1: Brand, Engine Mode Switcher & All Workstation Actions */}
         <div className="min-h-11 sm:min-h-12 lg:h-14 px-2 sm:px-4 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] py-1 lg:py-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-1.5 gap-y-1 sm:gap-2">
           {/* Zone 1: Brand Lockup & Compact Status Readout (xl+) */}
